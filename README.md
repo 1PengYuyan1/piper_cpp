@@ -11,6 +11,8 @@ parallel-jaw gripper, built on top of `piper_cpp`. Exposes position / velocity /
 arm joint, plus a 7th prismatic gripper joint when enabled.
 - [piper_cpp_moveit](piper_cpp_moveit) -- MoveIt 2 configuration for the AgileX Piper 6-DOF arm. Plans on the arm
 alone or, with `with_gripper:=true`, on the arm + gripper together.
+- [apps/piper_teleop](apps/piper_teleop) -- Application layer with single-arm gravity compensation and
+software-defined bilateral teleoperation, including joint mapping, force feedback, and gripper control.
 
 [![piper_cpp.gif](https://media.githubusercontent.com/media/justagist/_assets/refs/heads/main/piper_cpp/piper_cpp.gif)](https://media.githubusercontent.com/media/justagist/_assets/refs/heads/main/piper_cpp/piper_cpp.gif)
 
