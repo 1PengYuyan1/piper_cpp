@@ -7,130 +7,124 @@
 namespace piper_cpp
 {
 
-/// Where the arm should be listening for motion commands. Use `CanCmd` for normal SDK use --
-/// the others are for AgileX's higher-level Ethernet / Wi-Fi control stacks and offline
-/// trajectory playback respectively.
+/// 机械臂接收运动命令的来源。正常使用 SDK 时请使用 `CanCmd`；其他取值分别用于 AgileX 的
+/// 高层以太网/Wi-Fi 控制栈以及离线轨迹回放。
 enum class CtrlMode : uint8_t
 {
-    Standby = 0x00,           ///< Standby; the arm ignores motion commands until taken out of standby.
-    CanCmd = 0x01,            ///< CAN command control -- the default for direct SDK use.
-    Ethernet = 0x03,          ///< Ethernet control (handled by AgileX's stack, not this SDK).
-    WiFi = 0x04,              ///< Wi-Fi control (handled by AgileX's stack, not this SDK).
-    OfflineTrajectory = 0x07, ///< Replay a trajectory previously stored on the arm.
+    Standby = 0x00,           ///< 待机；机械臂在退出待机前会忽略运动命令。
+    CanCmd = 0x01,            ///< CAN 命令控制，直接使用 SDK 时的默认模式。
+    Ethernet = 0x03,          ///< 以太网控制（由 AgileX 控制栈处理，不由本 SDK 处理）。
+    WiFi = 0x04,              ///< Wi-Fi 控制（由 AgileX 控制栈处理，不由本 SDK 处理）。
+    OfflineTrajectory = 0x07, ///< 回放预先存储在机械臂中的轨迹。
 };
 
-/// Interpolation type for subsequent motion commands. Pick `MoveJ` when sending joint targets,
-/// `MoveL`/`MoveP` when sending end-pose targets, etc.
+/// 后续运动命令使用的插补类型。发送关节目标时选择 `MoveJ`；发送末端位姿目标时选择
+/// `MoveL`/`MoveP` 等。
 enum class MoveMode : uint8_t
 {
-    MoveP = 0x00,   ///< Point-to-point in cartesian space.
-    MoveJ = 0x01,   ///< Joint-space interpolation -- pair with joint targets.
-    MoveL = 0x02,   ///< Linear cartesian -- pair with end-pose targets.
-    MoveC = 0x03,   ///< Circular cartesian.
-    MoveM = 0x04,   ///< MIT torque/position-mix mode. Requires firmware V1.5-2 or newer.
-    MoveCPV = 0x05, ///< Continuous position + velocity. Requires firmware V1.8-1 or newer.
+    MoveP = 0x00,   ///< 笛卡尔空间点到点运动。
+    MoveJ = 0x01,   ///< 关节空间插补，配合关节目标使用。
+    MoveL = 0x02,   ///< 笛卡尔直线运动，配合末端位姿目标使用。
+    MoveC = 0x03,   ///< 笛卡尔圆弧运动。
+    MoveM = 0x04,   ///< MIT 力矩/位置混合模式，需要固件 V1.5-2 或更高版本。
+    MoveCPV = 0x05, ///< 连续位置与速度控制，需要固件 V1.8-1 或更高版本。
 };
 
-/// MIT control mode toggle. Leave as `PositionVelocity` for standard SDK control; only switch
-/// to `MIT` when you intend to send MIT (joint torque + position) commands.
+/// MIT 控制模式开关。标准 SDK 控制请保持 `PositionVelocity`；仅当计划发送 MIT
+/// （关节力矩 + 位置）命令时才切换为 `MIT`。
 enum class MitMode : uint8_t
 {
-    PositionVelocity = 0x00, ///< Standard position-velocity control (default).
-    MIT = 0xAD,              ///< MIT torque/position-mix control.
-    Invalid = 0xFF,          ///< Sentinel; do not send.
+    PositionVelocity = 0x00, ///< 标准位置-速度控制（默认）。
+    MIT = 0xAD,              ///< MIT 力矩/位置混合控制。
+    Invalid = 0xFF,          ///< 哨兵值，请勿发送。
 };
 
-/// How the arm is physically mounted in the world. Calibrates gravity compensation, so
-/// getting it right matters for the arm's ability to hold its pose. Typically a one-time
-/// commissioning step. Requires firmware V1.5-2 or newer.
+/// 机械臂在空间中的实际安装方向。该设置用于校准重力补偿，设置正确与否直接影响机械臂保持姿态的
+/// 能力。通常只需在调试时设置一次。需要固件 V1.5-2 或更高版本。
 enum class InstallationPos : uint8_t
 {
-    Invalid = 0x00,           ///< Sentinel; firmware will reject. Useful as a "leave the current setting" placeholder.
-    HorizontalUpright = 0x01, ///< Mounted upright on a horizontal surface, cabling toward the rear.
-    SideMountLeft = 0x02,     ///< Side-mounted on the left.
-    SideMountRight = 0x03,    ///< Side-mounted on the right.
+    Invalid = 0x00,           ///< 哨兵值，固件会拒绝；可作为“保持当前设置”的占位值。
+    HorizontalUpright = 0x01, ///< 正装于水平面，线缆朝向后方。
+    SideMountLeft = 0x02,     ///< 左侧安装。
+    SideMountRight = 0x03,    ///< 右侧安装。
 };
 
-/// In a leader/follower (a.k.a. master/slave) setup, which role this arm should play.
-/// For single-arm use, you almost always want `MotionOutputArm`.
+/// 在主从（leader/follower，也称 master/slave）配置中，本机械臂承担的角色。
+/// 单臂使用时几乎总是应选择 `MotionOutputArm`。
 enum class LinkageConfig : uint8_t
 {
-    Invalid = 0x00, ///< No-op.
+    Invalid = 0x00, ///< 空操作。
     TeachingInputArm =
-        0xFA, ///< Leader/teaching arm: gravity-compensated free-drive, broadcasts state, ignores motion commands.
-    MotionOutputArm = 0xFC, ///< Follower/motion-output arm: torque-controlled, accepts motion commands. The mode you
-                            ///< want for normal SDK control.
+        0xFA, ///< 主臂/示教臂：重力补偿自由拖动，广播自身状态，但忽略运动命令。
+    MotionOutputArm = 0xFC, ///< 从臂/运动输出臂：力矩控制，接受运动命令。正常 SDK 控制应使用该模式。
 };
 
-/// In a dual-arm setup (two arms on the same CAN bus), shifts this arm's CAN IDs into a
-/// different range so the two arms don't collide. Always `None` for single-arm setups.
+/// 双臂配置（同一 CAN 总线上有两台机械臂）中，将本机械臂的 CAN ID 偏移到不同范围，
+/// 避免两台机械臂冲突。单臂配置中始终使用 `None`。
 enum class CanIdOffset : uint8_t
 {
-    None = 0x00,     ///< No offset / restore default.
-    ShiftToB = 0x10, ///< Shift base IDs into the "B" range.
-    ShiftToC = 0x20, ///< Shift base IDs into the "C" range.
+    None = 0x00,     ///< 不偏移/恢复默认值。
+    ShiftToB = 0x10, ///< 将基础 ID 偏移到 "B" 范围。
+    ShiftToC = 0x20, ///< 将基础 ID 偏移到 "C" 范围。
 };
 
-/// Gripper enable/disable + error-clear command. Sent on every gripper-control frame.
-/// Send `Enable` once to bring the position-control loop online, then issue position
-/// commands as needed; an explicit `Disable` will stop the loop again.
+/// 夹爪使能/失能及清除错误命令，每个夹爪控制帧都会发送。
+/// 发送一次 `Enable` 可启动位置控制环，之后按需发送位置命令；显式发送 `Disable` 会再次停止控制环。
 enum class GripperStatusCode : uint8_t
 {
-    Disable = 0x00, ///< Disable the gripper -- its position-control loop stops and commanded angles have no effect.
-    Enable = 0x01,  ///< Enable the gripper position-control loop.
-    DisableAndClearError = 0x02, ///< Disable + clear any latched error.
-    EnableAndClearError = 0x03,  ///< Enable + clear any latched error.
+    Disable = 0x00, ///< 失能夹爪，位置控制环停止，下发角度不再生效。
+    Enable = 0x01,  ///< 使能夹爪位置控制环。
+    DisableAndClearError = 0x02, ///< 失能并清除已锁存的错误。
+    EnableAndClearError = 0x03,  ///< 使能并清除已锁存的错误。
 };
 
-/// One-shot "set current jaw position as zero reference" command for the gripper.
-/// @note Required at least once per power-up before the gripper will act on position
-/// commands -- until then, the gripper feedback's `homing_status` bit stays clear and the
-/// firmware ignores commanded angles. Use `PiperInterfaceV2::setGripperZero()` rather than
-/// poking this field directly.
+/// 夹爪的一次性“将当前夹爪位置设为零点参考”命令。
+/// @note 每次上电后至少需要执行一次，夹爪才会响应位置命令；在此之前，夹爪反馈中的
+/// `homing_status` 位保持清零，固件会忽略下发角度。请使用
+/// `PiperInterfaceV2::setGripperZero()`，不要直接修改该字段。
 enum class GripperSetZero : uint8_t
 {
-    NoOp = 0x00,    ///< No-op; the value used on regular per-cycle frames.
-    SetZero = 0xAE, ///< Latch the current jaw position as the zero reference.
+    NoOp = 0x00,    ///< 空操作；常规周期帧使用该值。
+    SetZero = 0xAE, ///< 将当前夹爪位置锁存为零点参考。
 };
 
-/// Emergency-stop / resume command on the 0x150 message.
+/// 0x150 消息中的急停/恢复命令。
 enum class EmergencyStop : uint8_t
 {
-    NoOp = 0x00,   ///< No-op.
-    Stop = 0x01,   ///< Trigger emergency stop -- the arm immediately cuts torque.
-    Resume = 0x02, ///< Resume from a previous emergency stop.
+    NoOp = 0x00,   ///< 空操作。
+    Stop = 0x01,   ///< 触发急停，机械臂立即切断力矩。
+    Resume = 0x02, ///< 从之前的急停状态恢复。
 };
 
-/// Trajectory control sub-command on the 0x150 message.
+/// 0x150 消息中的轨迹控制子命令。
 enum class TrackCtrl : uint8_t
 {
-    Disable = 0x00,             ///< Disable trajectory control.
-    PausePlan = 0x01,           ///< Pause the current planned trajectory.
-    ContinueTrajectory = 0x02,  ///< Continue execution of the current trajectory.
-    ClearCurrent = 0x03,        ///< Clear the current trajectory.
-    ClearAll = 0x04,            ///< Clear all stored trajectories.
-    GetCurrentPlanned = 0x05,   ///< Request the currently planned trajectory.
-    Terminate = 0x06,           ///< Terminate execution.
-    StartTransmission = 0x07,   ///< Begin trajectory transmission.
-    EndTransmission = 0x08,     ///< End trajectory transmission.
+    Disable = 0x00,             ///< 禁用轨迹控制。
+    PausePlan = 0x01,           ///< 暂停当前规划的轨迹。
+    ContinueTrajectory = 0x02,  ///< 继续执行当前轨迹。
+    ClearCurrent = 0x03,        ///< 清除当前轨迹。
+    ClearAll = 0x04,            ///< 清除所有已存储的轨迹。
+    GetCurrentPlanned = 0x05,   ///< 请求获取当前规划的轨迹。
+    Terminate = 0x06,           ///< 终止执行。
+    StartTransmission = 0x07,   ///< 开始传输轨迹。
+    EndTransmission = 0x08,     ///< 结束轨迹传输。
 };
 
-/// Drag-teach sub-command on the 0x150 message.
+/// 0x150 消息中的拖动示教子命令。
 enum class DragTeachCtrl : uint8_t
 {
-    Disable = 0x00,            ///< Disable drag-teach.
-    StartRecord = 0x01,        ///< Enter drag-teach mode and start recording the trajectory.
-    EndRecord = 0x02,          ///< End recording and exit drag-teach mode.
-    Replay = 0x03,             ///< Replay the recorded trajectory.
-    Pause = 0x04,              ///< Pause replay.
-    Continue = 0x05,           ///< Continue replay after pause.
-    Terminate = 0x06,          ///< Terminate replay.
-    MoveToTrajectoryStart = 0x07, ///< Move the arm to the start of the recorded trajectory.
+    Disable = 0x00,            ///< 禁用拖动示教。
+    StartRecord = 0x01,        ///< 进入拖动示教模式并开始记录轨迹。
+    EndRecord = 0x02,          ///< 结束记录并退出拖动示教模式。
+    Replay = 0x03,             ///< 回放已记录的轨迹。
+    Pause = 0x04,              ///< 暂停回放。
+    Continue = 0x05,           ///< 暂停后继续回放。
+    Terminate = 0x06,          ///< 终止回放。
+    MoveToTrajectoryStart = 0x07, ///< 将机械臂移动到已记录轨迹的起点。
 };
 
-/// Coordinate-point sequence number for MoveC (circular pattern). After switching the arm to
-/// MoveC mode, send three end-pose commands paired with `StartPoint` / `MidPoint` / `EndPoint`
-/// to define the circle.
+/// MoveC（圆弧轨迹）的坐标点序号。将机械臂切换到 MoveC 模式后，依次发送三组末端位姿命令，
+/// 并分别配合 `StartPoint` / `MidPoint` / `EndPoint` 来定义圆弧。
 enum class MoveCInstructionPoint : uint8_t
 {
     Invalid = 0x00,
@@ -139,8 +133,8 @@ enum class MoveCInstructionPoint : uint8_t
     EndPoint = 0x03,
 };
 
-/// Per-motor index used by the motor enable/disable, joint config, etc. messages.
-/// 1-6 address an individual joint motor; 7 (or 0xFF) is the broadcast / "all motors".
+/// 电机使能/失能、关节配置等消息使用的电机索引。
+/// 1-6 表示单个关节电机；7（或 0xFF）表示广播/“所有电机”。
 enum class MotorIndex : uint8_t
 {
     Joint1 = 0x01,
@@ -153,26 +147,25 @@ enum class MotorIndex : uint8_t
     Broadcast = 0xFF,
 };
 
-/// Param-enquiry sub-command on the 0x477 message. Triggers a one-shot reply on a related
-/// feedback ID.
+/// 0x477 消息中的参数查询子命令，会触发对应反馈 ID 上的一次性响应。
 enum class ParamEnquiry : uint8_t
 {
     None = 0x00,
-    EndVelAcc = 0x01,                ///< Reply on 0x478: end-effector velocity/acceleration limits.
-    CrashProtectionLevel = 0x02,     ///< Reply on 0x47B: per-joint crash protection level.
-    CurrentTrajectoryIndex = 0x03,   ///< Current trajectory index.
-    GripperTeachingPendantParam = 0x04, ///< Reply on 0x47E: gripper / teaching-pendant params (firmware V1.5-2+).
+    EndVelAcc = 0x01,                ///< 在 0x478 上响应：末端速度/加速度限制。
+    CrashProtectionLevel = 0x02,     ///< 在 0x47B 上响应：各关节碰撞保护等级。
+    CurrentTrajectoryIndex = 0x03,   ///< 当前轨迹索引。
+    GripperTeachingPendantParam = 0x04, ///< 在 0x47E 上响应：夹爪/示教器参数（固件 V1.5-2+）。
 };
 
-/// Param-setting sub-command on the 0x477 message.
+/// 0x477 消息中的参数设置子命令。
 enum class ParamSetting : uint8_t
 {
     None = 0x00,
-    EndVelAccToInitial = 0x01,        ///< Reset end-effector velocity/acceleration to initial values.
-    JointLimitsAndMaxSpdAndAccToDefault = 0x02, ///< Reset joint limits, max speed, max accel to defaults.
+    EndVelAccToInitial = 0x01,        ///< 将末端速度/加速度重置为初始值。
+    JointLimitsAndMaxSpdAndAccToDefault = 0x02, ///< 将关节限制、最大速度和最大加速度重置为默认值。
 };
 
-/// Periodic-feedback enable/disable for the 0x48x message family on the 0x477 command.
+/// 通过 0x477 命令控制 0x48x 消息族的周期反馈使能/失能。
 enum class PeriodicFeedback48x : uint8_t
 {
     None = 0x00,
@@ -180,7 +173,7 @@ enum class PeriodicFeedback48x : uint8_t
     Enable = 0x02,
 };
 
-/// End-load setting on the 0x477 command.
+/// 0x477 命令中的末端负载设置。
 enum class EndLoad : uint8_t
 {
     NoLoad = 0x00,
@@ -189,31 +182,31 @@ enum class EndLoad : uint8_t
     Invalid = 0x03,
 };
 
-/// Mode for the request-master-arm-move-to-home (`0x191`) command. Firmware V1.7-4+.
+/// 主臂回零请求命令（`0x191`）的模式。需要固件 V1.7-4 或更高版本。
 enum class MasterArmHomeMode : uint8_t
 {
-    RestoreMasterSlaveMode = 0,     ///< Resume normal master/slave operation.
-    MasterArmReturnToZero = 1,      ///< Master arm only goes to home.
-    BothMasterAndSlaveReturnToZero = 2, ///< Master and follower both go to home.
+    RestoreMasterSlaveMode = 0,     ///< 恢复正常主从运行。
+    MasterArmReturnToZero = 1,      ///< 仅主臂回零。
+    BothMasterAndSlaveReturnToZero = 2, ///< 主臂和从臂均回零。
 };
 
-/// "Effective" flag used on several config messages: 0x00 means "no change", 0xAE means
-/// "apply this field's value". Wrapped as a typed enum so the API surface is `bool`-like
-/// without conflating with the `uint8_t` enum-class wire bytes.
+/// 多条配置消息使用的“生效”标志：0x00 表示“不修改”，0xAE 表示“应用该字段值”。
+/// 使用强类型枚举封装，使 API 具有类似 `bool` 的语义，同时避免与 `uint8_t` 枚举类线上字节混淆。
 enum class ConfigEffective : uint8_t
 {
     NoChange = 0x00,
     Apply = 0xAE,
 };
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间
 
-/// MoveC (circular pattern) coordinate-point update payload. Wraps the start/mid/end
-/// instruction sent after each `controlEndPose()` while in MoveC mode.
+/// MoveC（圆弧轨迹）坐标点更新载荷。封装 MoveC 模式下每次调用 `controlEndPose()` 后发送的
+/// 起点/中间点/终点指令。
 struct ArmMsgCircularPatternCoordNumUpdateCtrl
 {
-    uint8_t instruction_num = 0; ///< Sequence number; see `MoveCInstructionPoint`.
+    uint8_t instruction_num = 0; ///< 序号，参见 `MoveCInstructionPoint`。
 
+    /// 将 MoveC 坐标点指令格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -224,20 +217,21 @@ struct ArmMsgCircularPatternCoordNumUpdateCtrl
     }
 };
 
-/// Gripper command payload (CAN ID 0x159). Sent on every cycle of the gripper control loop.
+/// 夹爪命令载荷（CAN ID 0x159），夹爪控制环每个周期都会发送。
 struct ArmMsgGripperCtrl
 {
-    int32_t grippers_angle = 0;  ///< Target jaw stroke, 0.001 mm.
-    uint16_t grippers_effort = 0; ///< Max gripper torque, 0.001 N*m. Range 0-5000.
-    uint8_t status_code = 0;      ///< Enable/disable + error-clear command; see `GripperStatusCode`.
-    uint8_t set_zero = 0;         ///< One-shot set-zero flag; see `GripperSetZero`.
+    int32_t grippers_angle = 0;  ///< 目标夹爪行程，单位 0.001 mm。
+    uint16_t grippers_effort = 0; ///< 最大夹爪力，单位 0.001 N，范围 0-5000；旧文档曾标为 0.001 N*m。
+    uint8_t status_code = 0;      ///< 使能/失能及清除错误命令，参见 `GripperStatusCode`。
+    uint8_t set_zero = 0;         ///< 一次性置零标志，参见 `GripperSetZero`。
 
+    /// 将夹爪命令数据格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
         oss << "ArmMsgGripperCtrl(\n"
             << "  grippers_angle: " << grippers_angle << " (" << grippers_angle * 0.001 << " deg),\n"
-            << "  grippers_effort: " << grippers_effort << " (" << grippers_effort * 0.001 << " Nm),\n"
+            << "  grippers_effort: " << grippers_effort << " (" << grippers_effort * 0.001 << " N),\n"
             << "  status_code: " << int(status_code) << ",\n"
             << "  set_zero: " << int(set_zero) << "\n"
             << ")";
@@ -245,19 +239,19 @@ struct ArmMsgGripperCtrl
     }
 };
 
-/// Joint configuration payload (CAN ID 0x475). Combines per-joint zero-setting, max-acceleration
-/// configuration, and error-clearing into one frame. Use `ConfigEffective::Apply` (`0xAE`) on the
-/// "effective" / "set" flags to mark the corresponding action as active for this frame.
+/// 关节配置载荷（CAN ID 0x475），在单个帧中组合单关节置零、最大加速度配置和错误清除。
+/// 在“生效”/“设置”标志上使用 `ConfigEffective::Apply`（`0xAE`），表示本帧执行对应操作。
 struct ArmMsgJointConfig
 {
-    uint8_t joint_motor_num = 7;                       ///< Motor index 1-6, or 7 for all motors.
-    uint8_t set_motor_current_pos_as_zero = 0;         ///< 0xAE to latch the current joint position as zero.
-    uint8_t acc_param_config_is_effective_or_not = 0;  ///< 0xAE to apply the `max_joint_acc` field below.
-    uint16_t max_joint_acc = 500;                      ///< Max joint acceleration, 0.01 rad/s^2. 0x7FFF = leave unchanged.
-    uint8_t clear_joint_err = 0;                       ///< 0xAE to clear any latched error code on this joint.
-    uint8_t reserved6 = 0;                             ///< Wire byte 6 (reserved).
-    uint8_t reserved7 = 0;                             ///< Wire byte 7 (reserved).
+    uint8_t joint_motor_num = 7;                       ///< 电机索引 1-6，7 表示所有电机。
+    uint8_t set_motor_current_pos_as_zero = 0;         ///< 为 0xAE 时将当前关节位置锁存为零点。
+    uint8_t acc_param_config_is_effective_or_not = 0;  ///< 为 0xAE 时应用下方的 `max_joint_acc` 字段。
+    uint16_t max_joint_acc = 500;                      ///< 最大关节加速度，单位 0.01 rad/s^2；0x7FFF 表示保持不变。
+    uint8_t clear_joint_err = 0;                       ///< 为 0xAE 时清除该关节已锁存的错误码。
+    uint8_t reserved6 = 0;                             ///< 线上第 6 个字节（保留）。
+    uint8_t reserved7 = 0;                             ///< 线上第 7 个字节（保留）。
 
+    /// 将关节配置数据格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -272,18 +266,19 @@ struct ArmMsgJointConfig
     }
 };
 
-/// Per-joint MIT control payload (CAN IDs 0x15A-0x15F). Fields are pre-packed integers in the
-/// protocol's fixed-point representation; use `PiperInterfaceV2::controlJointMit()` to send
-/// natural floats and let the helper handle the float-to-uint mapping.
+/// 单关节 MIT 控制载荷（CAN ID 0x15A-0x15F）。字段是协议定点表示下预先打包的整数；
+/// 若希望直接发送物理量浮点数，请使用 `PiperInterfaceV2::controlJointMit()`，由辅助函数完成
+/// 浮点数到无符号整数的映射。
 struct ArmMsgJointMitCtrl
 {
-    uint16_t pos_ref = 0; ///< Position reference (16-bit packed; unsigned mapping over [-12.5, 12.5] rad).
-    uint16_t vel_ref = 0; ///< Velocity reference (12-bit packed; mapped over [-45, 45]).
-    uint16_t kp = 10;     ///< Position-error gain (12-bit packed; mapped over [0, 500]).
-    uint16_t kd = 0;      ///< Velocity-error gain (12-bit packed; mapped over [-5, 5]).
-    uint16_t t_ref = 0;   ///< Feed-forward torque (8-bit packed; mapped over [-8, 8]).
-    uint8_t crc = 0;      ///< Optional CRC byte (firmware-dependent; 0 if unused).
+    uint16_t pos_ref = 0; ///< 位置参考值（16 位打包，无符号映射范围 [-12.5, 12.5] rad）。
+    uint16_t vel_ref = 0; ///< 速度参考值（12 位打包，映射范围 [-45, 45]）。
+    uint16_t kp = 10;     ///< 位置误差增益（12 位打包，映射范围 [0, 500]）。
+    uint16_t kd = 0;      ///< 速度误差增益（12 位打包，映射范围 [-5, 5]）。
+    uint16_t t_ref = 0;   ///< 前馈力矩线上值：DEFAULT/V183 为 8 位，V188/V189 为 12 位。
+    uint8_t crc = 0;      ///< 可选 CRC 字节（取决于固件；未使用时为 0）。
 
+    /// 将打包的 MIT 控制字段格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -299,13 +294,14 @@ struct ArmMsgJointMitCtrl
     }
 };
 
-/// Aggregate of MIT command frames for all six joints. Each frame is sent independently on
-/// the bus; this struct just bundles them so callers can compose multi-joint MIT commands.
+/// 六个关节的 MIT 命令帧汇总。每个帧在总线上独立发送；该结构仅用于打包数据，
+/// 便于调用方组合多关节 MIT 命令。
 struct ArmMsgAllJointMitCtrl
 {
     static constexpr size_t num_joints = 6;
-    std::array<ArmMsgJointMitCtrl, num_joints> motors; ///< One MIT command per joint, indexed 0..5.
+    std::array<ArmMsgJointMitCtrl, num_joints> motors; ///< 每个关节一条 MIT 命令，索引 0..5。
 
+    /// 将六个打包的 MIT 控制数据格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -315,14 +311,15 @@ struct ArmMsgAllJointMitCtrl
     }
 };
 
-/// Leader/follower (master/slave) mode configuration payload (CAN ID 0x470).
+/// 主从（leader/follower，master/slave）模式配置载荷（CAN ID 0x470）。
 struct ArmMsgMasterSlaveModeConfig
 {
-    uint8_t linkage_config = 0;  ///< Role for this arm; see `LinkageConfig`.
-    uint8_t feedback_offset = 0; ///< Feedback CAN-ID offset; see `CanIdOffset`. Use 0 for single-arm.
-    uint8_t ctrl_offset = 0;     ///< Control CAN-ID offset; see `CanIdOffset`. Use 0 for single-arm.
-    uint8_t linkage_offset = 0;  ///< Linkage-mode target CAN-ID offset. Use 0 for single-arm.
+    uint8_t linkage_config = 0;  ///< 本机械臂的角色，参见 `LinkageConfig`。
+    uint8_t feedback_offset = 0; ///< 反馈 CAN ID 偏移，参见 `CanIdOffset`；单臂使用 0。
+    uint8_t ctrl_offset = 0;     ///< 控制 CAN ID 偏移，参见 `CanIdOffset`；单臂使用 0。
+    uint8_t linkage_offset = 0;  ///< 联动模式目标 CAN ID 偏移；单臂使用 0。
 
+    /// 将主从臂配置格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -336,17 +333,18 @@ struct ArmMsgMasterSlaveModeConfig
     }
 };
 
-/// Motion control 1 payload (CAN ID 0x150). Bundles emergency-stop, trajectory control, and
-/// drag-teach control fields. Most users hit this through `emergencyStop()` / `resetPiper()`.
+/// 运动控制 1 载荷（CAN ID 0x150），组合急停、轨迹控制和拖动示教字段。
+/// 大多数用户通过 `emergencyStop()` / `resetPiper()` 间接使用。
 struct ArmMsgMotionCtrl_1
 {
-    uint8_t emergency_stop = 0;   ///< Emergency stop / resume; see `EmergencyStop`.
-    uint8_t track_ctrl = 0;       ///< Trajectory control sub-command; see `TrackCtrl`.
-    uint8_t grag_teach_ctrl = 0;  ///< Drag-teach sub-command; see `DragTeachCtrl`. (Field name carries Piper's original typo of "drag".)
-    uint8_t trajectory_index = 0; ///< Trajectory index for transmit/replay sub-commands.
-    uint16_t name_index = 0;      ///< Trajectory name index (high byte first on the wire).
-    uint16_t crc16 = 0;           ///< Optional CRC over the frame; firmware-dependent (high byte first).
+    uint8_t emergency_stop = 0;   ///< 急停/恢复命令，参见 `EmergencyStop`。
+    uint8_t track_ctrl = 0;       ///< 轨迹控制子命令，参见 `TrackCtrl`。
+    uint8_t grag_teach_ctrl = 0;  ///< 拖动示教子命令，参见 `DragTeachCtrl`；字段名保留了 Piper 原始代码中 "grag" 的拼写。
+    uint8_t trajectory_index = 0; ///< 传输/回放子命令使用的轨迹索引。
+    uint16_t name_index = 0;      ///< 轨迹名称索引（线上高字节在前）。
+    uint16_t crc16 = 0;           ///< 可选整帧 CRC，取决于固件（高字节在前）。
 
+    /// 将急停、轨迹和拖动示教字段格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -362,18 +360,18 @@ struct ArmMsgMotionCtrl_1
     }
 };
 
-/// Motion control 2 payload (CAN ID 0x151). Bundles the arm's motion-mode configuration:
-/// control source, movement type, speed cap, MIT toggle, residence time, and mounting
-/// orientation. Most users hit this through the granular setters or `sendMotionCtrl2()`.
+/// 运动控制 2 载荷（CAN ID 0x151），组合机械臂运动模式配置：控制来源、运动类型、速度上限、
+/// MIT 开关、保持时间和安装方向。大多数用户通过细粒度设置函数或 `sendMotionCtrl2()` 使用。
 struct ArmMsgMotionCtrl_2
 {
-    uint8_t ctrl_mode = 0x01;        ///< Top-level control source; see `CtrlMode`. Default `CanCmd`.
-    uint8_t move_mode = 0x01;        ///< Interpolation type; see `MoveMode`. Default `MoveJ`.
-    uint8_t move_spd_rate_ctrl = 50; ///< Speed cap percentage in [0, 100]. Default 50.
-    uint8_t mit_mode = 0x00;         ///< MIT mode toggle; see `MitMode`. Default `PositionVelocity`.
-    uint8_t residence_time = 0;      ///< Hold time at offline-trajectory waypoints (s). 0-254; 255 terminates.
-    uint8_t installation_pos = 0x00; ///< Physical mounting orientation; see `InstallationPos`. 0 = leave unchanged.
+    uint8_t ctrl_mode = 0x01;        ///< 顶层控制来源，参见 `CtrlMode`，默认为 `CanCmd`。
+    uint8_t move_mode = 0x01;        ///< 插补类型，参见 `MoveMode`，默认为 `MoveJ`。
+    uint8_t move_spd_rate_ctrl = 50; ///< 速度上限百分比，范围 [0, 100]，默认 50。
+    uint8_t mit_mode = 0x00;         ///< MIT 模式开关，参见 `MitMode`，默认为 `PositionVelocity`。
+    uint8_t residence_time = 0;      ///< 离线轨迹路径点保持时间（秒）；0-254，255 表示终止。
+    uint8_t installation_pos = 0x00; ///< 实际安装方向，参见 `InstallationPos`；0 表示保持不变。
 
+    /// 将运动模式配置格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -389,13 +387,14 @@ struct ArmMsgMotionCtrl_2
     }
 };
 
-/// Motor enable/disable command payload (CAN ID 0x471). Hit through `enableRobot()` /
-/// `disableRobot()` (broadcast) or `enableMotor()` / `disableMotor()` (per-motor).
+/// 电机使能/失能命令载荷（CAN ID 0x471）。可通过 `enableRobot()` / `disableRobot()`（广播）
+/// 或 `enableMotor()` / `disableMotor()`（单电机）使用。
 struct ArmMsgMotorEnableDisableConfig
 {
-    uint8_t motor_num = 0xFF;   ///< Motor index 1-6 (one joint), 7 (all joints), or 0xFF (broadcast).
-    uint8_t enable_flag = 0x01; ///< 0x01 = disable, 0x02 = enable.
+    uint8_t motor_num = 0xFF;   ///< 电机索引 1-6（单关节）、7（所有关节）或 0xFF（广播）。
+    uint8_t enable_flag = 0x01; ///< 0x01 表示失能，0x02 表示使能。
 
+    /// 将电机使能/失能命令格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -407,16 +406,17 @@ struct ArmMsgMotorEnableDisableConfig
     }
 };
 
-/// Parameter-query / -config payload (CAN ID 0x477). Multi-purpose: each field independently
-/// triggers a different firmware behaviour. See the corresponding enums.
+/// 参数查询/配置载荷（CAN ID 0x477）。该消息为多用途消息，各字段分别触发不同的固件行为，
+/// 参见对应枚举。
 struct ArmMsgParamEnquiryAndConfig
 {
-    uint8_t param_enquiry = 0x00;                    ///< Query sub-command; see `ParamEnquiry`.
-    uint8_t param_setting = 0x00;                    ///< Setting sub-command; see `ParamSetting`.
-    uint8_t data_feedback_0x48x = 0x00;              ///< Periodic-feedback toggle; see `PeriodicFeedback48x`.
-    uint8_t end_load_param_setting_effective = 0x00; ///< 0xAE to apply `set_end_load` below.
-    uint8_t set_end_load = 0x03;                     ///< End-load setting; see `EndLoad`. Default Invalid (no change).
+    uint8_t param_enquiry = 0x00;                    ///< 查询子命令，参见 `ParamEnquiry`。
+    uint8_t param_setting = 0x00;                    ///< 设置子命令，参见 `ParamSetting`。
+    uint8_t data_feedback_0x48x = 0x00;              ///< 周期反馈开关，参见 `PeriodicFeedback48x`。
+    uint8_t end_load_param_setting_effective = 0x00; ///< 为 0xAE 时应用下方的 `set_end_load`。
+    uint8_t set_end_load = 0x03;                     ///< 末端负载设置，参见 `EndLoad`；默认 Invalid（不修改）。
 
+    /// 将参数查询/配置字段格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -431,13 +431,14 @@ struct ArmMsgParamEnquiryAndConfig
     }
 };
 
-/// "Search motor limits" query payload, fired from `piperInit()` once per joint to populate
-/// the per-motor angle/speed/acceleration caches. CAN ID 0x472.
+/// “搜索电机限制”查询载荷。`piperInit()` 会为每个关节发送一次，以填充各电机的角度/速度/
+/// 加速度限制缓存。CAN ID 0x472。
 struct ArmMsgSearchMotorMaxAngleSpdAccLimit
 {
-    uint8_t motor_num = 1;         ///< Motor index 1-6.
-    uint8_t search_content = 0x01; ///< 0x01 = query angle / max speed; 0x02 = query max acceleration.
+    uint8_t motor_num = 1;         ///< 电机索引 1-6。
+    uint8_t search_content = 0x01; ///< 0x01 表示查询角度/最大速度；0x02 表示查询最大加速度。
 
+    /// 将电机限制查询格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -449,14 +450,14 @@ struct ArmMsgSearchMotorMaxAngleSpdAccLimit
     }
 };
 
-/// Instruction-response acknowledgment from the arm (CAN ID 0x476). Returned after set-zero,
-/// clear-error, and similar one-shot commands; carries the index of the responded instruction
-/// and a success flag.
+/// 机械臂返回的指令响应确认（CAN ID 0x476）。在执行置零、清除错误等一次性命令后返回，
+/// 包含所响应指令的索引以及成功标志。
 struct ArmMsgInstructionResponseConfig
 {
-    uint8_t instruction_index = 0;        ///< Low byte of the instruction this is responding to (e.g. 0x71 for a 0x471 reply).
-    uint8_t zero_config_success_flag = 0; ///< 0x01 if the zero/config operation succeeded; 0x00 otherwise.
+    uint8_t instruction_index = 0;        ///< 所响应指令的低字节（例如对 0x471 的响应为 0x71）。
+    uint8_t zero_config_success_flag = 0; ///< 置零/配置操作成功时为 0x01，否则为 0x00。
 
+    /// 将指令响应/确认信息格式化为字符串，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;

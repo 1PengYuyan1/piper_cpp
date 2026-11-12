@@ -9,20 +9,22 @@
 namespace piper_cpp
 {
 
-/// Forward-kinematics calculator for the Piper arm. Uses the manufacturer's published DH
-/// parameters; constructed once and called many times. Two parameter variants are supported
-/// (with/without the firmware DH offset) selected by the `dh_is_offset` constructor argument.
+/// Piper 机械臂的正运动学计算器。使用厂商公开的 DH 参数；构造一次后可反复调用。
+/// 支持两种参数变体（带/不带固件 DH 偏移），由构造参数 `dh_is_offset` 选择。
 class PiperForwardKinematics
 {
 public:
-    using Mat4 = std::array<double, 16>; ///< Row-major 4x4 homogeneous transform.
-    using JointVec = std::array<double, 6>; ///< Six joint angles in radians.
+    using Mat4 = std::array<double, 16>; ///< 行优先存储的 4x4 齐次变换矩阵。
+    using JointVec = std::array<double, 6>; ///< 六个关节角，单位 rad。
     static constexpr double PI = 3.14159265358979323846;
-    static constexpr double RADIAN = 180.0 / PI; ///< Radians-per-degree (note: poorly named).
+    static constexpr double RADIAN = 180.0 / PI; ///< 弧度到角度的换算系数（名称不够准确）。
 
-    /// DH parameters for the configured arm variant.
+    /// 当前机械臂变体的 DH 参数：连杆偏距（`_a`）、扭转角（`_alpha`）、
+    /// 关节角偏移（`_theta`）、连杆距离（`_d`），以及厂商给出的初始位姿（`init_pos`）。
     JointVec _a, _alpha, _theta, _d, init_pos;
 
+    /// 构造正运动学模型。
+    /// @param dh_is_offset 传入 `0x01` 时选用厂商固件 DH 偏移；其他值选用未修正参数组。
     PiperForwardKinematics(uint8_t dh_is_offset = 0x01)
     {
         if (dh_is_offset == 0x01)
@@ -43,10 +45,9 @@ public:
         }
     }
 
-    /// Compute forward kinematics for the supplied joint angles (radians). Returns the
-    /// cumulative pose of each link as `[x, y, z, roll, pitch, yaw]` in the base frame, with
-    /// positions in mm and angles in degrees (the convention of the manufacturer's SDK, whose
-    /// home pose is `init_pos`). The last entry is the end-effector pose.
+    /// 根据输入关节角（rad）计算正运动学。返回各连杆在基坐标系中的累计位姿
+    /// `[x, y, z, roll, pitch, yaw]`：位置单位为 mm，角度单位为度（与厂商 SDK 的约定一致，
+    /// 其初始位姿为 `init_pos`）。返回列表的最后一项为末端执行器位姿。
     std::vector<std::array<double, 6>> calcFK(const JointVec& cur_j) const
     {
         std::array<Mat4, 6> Ts;
@@ -70,7 +71,12 @@ public:
     }
 
 private:
-    /// Build a single-link DH transformation matrix from `(alpha, a, theta, d)`.
+    /// 构造单连杆的 DH 齐次变换矩阵。
+    /// @param alpha 扭转角，单位 rad。
+    /// @param a 连杆长度，单位 mm。
+    /// @param theta 关节旋转角，单位 rad。
+    /// @param d 连杆偏距，单位 mm。
+    /// @return 行优先存储的 4x4 变换矩阵。
     static Mat4 linkTransformation(double alpha, double a, double theta, double d)
     {
         double ca = std::cos(alpha), sa = std::sin(alpha);
@@ -96,4 +102,4 @@ private:
     }
 };
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间

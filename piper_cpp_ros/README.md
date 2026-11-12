@@ -103,19 +103,19 @@ Bring the CAN bus up first (skip if running with `use_real_hardware:=false`):
 
 ```bash
 sudo ip link set can0 up type can bitrate 1000000
-# or: use `can_activate` in the cli (installed with piper_cpp)
+# 或者使用 piper_cpp 安装的命令行工具 `can_activate`
 ```
 
 Then launch:
 
 ```bash
-# Arm only, real hardware (default).
+# 仅机械臂，真实硬件（默认）。
 ros2 launch piper_cpp_ros piper_control.launch.py
 
-# Arm + gripper, real hardware.
+# 机械臂 + 夹爪，真实硬件。
 ros2 launch piper_cpp_ros piper_control.launch.py with_gripper:=true
 
-# Arm + gripper, mock hardware (no CAN required).
+# 机械臂 + 夹爪，模拟硬件（无需 CAN）。
 ros2 launch piper_cpp_ros piper_control.launch.py with_gripper:=true use_real_hardware:=false
 ```
 
@@ -176,7 +176,7 @@ When `with_gripper:=true`, `gripper_controller` is spawned and exposes its own
 limits are `0..0.035` m.
 
 ```bash
-# Open
+# 张开
 ros2 action send_goal /gripper_controller/follow_joint_trajectory \
   control_msgs/action/FollowJointTrajectory \
   "{
@@ -186,7 +186,7 @@ ros2 action send_goal /gripper_controller/follow_joint_trajectory \
     }
   }"
 
-# Close
+# 闭合
 ros2 action send_goal /gripper_controller/follow_joint_trajectory \
   control_msgs/action/FollowJointTrajectory \
   "{

@@ -1,3 +1,5 @@
+# 机械臂的 OMPL 规划器配置。请求适配器用于规范化目标并校验起始状态；
+# 响应适配器用于对返回路径进行时间参数化并验证结果。
 planning_plugins:
   - ompl_interface/OMPLPlanner
 request_adapters:
@@ -10,7 +12,7 @@ response_adapters:
   - default_planning_response_adapters/ValidateSolution
   - default_planning_response_adapters/DisplayMotionPath
 
-# Planner definitions live at the top level; each group lists the ones it may use by name.
+# 规划器定义位于顶层；各规划组按名称列出可使用的规划器。
 planner_configs:
   RRTConnect:
     type: geometric::RRTConnect

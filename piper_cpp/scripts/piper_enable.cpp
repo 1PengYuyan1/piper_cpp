@@ -3,19 +3,19 @@
 #include <iostream>
 #include <string>
 
-// Enable or disable all six joint motors plus the gripper motor (broadcast 0x471). Polls
-// `isEnabled()` until the requested state is reflected in the per-motor low-speed feedback,
-// which usually takes a few hundred milliseconds.
+// 使能或失能全部六个关节电机及夹爪电机（广播 0x471）。持续轮询 `isEnabled()`，直到各电机的
+// 低速反馈反映目标状态，通常需要几百毫秒。
 //
-// IMPORTANT: `--disable` cuts torque to all motors, so the arm will fall under gravity unless
-// physically supported. Catch the wrist or rest the arm before disabling.
+// 重要：`--disable` 会切断所有电机的力矩，若无物理支撑，机械臂会在重力作用下坠落。
+// 失能前请托住腕部或将机械臂放稳。
 //
-// Usage:
-//   piper_enable               # enable all joints + gripper motor
-//   piper_enable --disable     # disable all joints + gripper motor
+// 用法：
+//   piper_enable               # 使能所有关节 + 夹爪电机
+//   piper_enable --disable     # 失能所有关节 + 夹爪电机
 //
-// Note: this controls the joint *motors* only; the gripper has a separate position-control
-// enable inside the 0x159 command frame -- see `piper_gripper_sweep` for the full story.
+// 注意：该工具只控制关节 *电机*；夹爪在 0x159 命令帧中还有独立的位置控制使能，
+// 完整说明参见 `piper_gripper_sweep`。
+/// 入口函数：使能或失能全部机械臂/夹爪电机，并等待反馈状态一致。
 int main(int argc, char* argv[])
 {
     bool disable = false;
@@ -24,10 +24,10 @@ int main(int argc, char* argv[])
         disable = true;
     }
 
-    // 1) Create interface on can0:
+    // 1) 在 can0 上创建接口：
     piper_cpp::PiperInterfaceV2 piper("can0" /*, judge_flag, auto_init, dh_offset, ... */);
 
-    // 2) Try to open port, start threads, send init queries:
+    // 2) 尝试打开端口、启动线程并发送初始化查询：
     if (!piper.connectPort(
             /*can_init=*/true,
             /*piper_init=*/true,
@@ -61,7 +61,7 @@ int main(int argc, char* argv[])
         std::cout << "Robot enabled.\n";
     }
 
-    // 4) Clean up
+    // 4) 清理资源。
     piper.disconnectPort(std::chrono::milliseconds{200});
     std::cout << "Interface closed cleanly" << std::endl;
     return 0;

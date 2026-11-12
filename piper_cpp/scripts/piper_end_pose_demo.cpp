@@ -8,22 +8,24 @@
 #include <string>
 #include <thread>
 
-// Mirror of `piper_ctrl_end_pose.py`: cycles the end-effector between two cartesian poses
-// (default: a low pose and a higher pose, swept along Z) using MoveP. Pair this with the
-// `setMoveMode(MoveP)` call -- the arm uses its cartesian interpolator.
+// 对应 `piper_ctrl_end_pose.py`：使用 MoveP 在两个笛卡尔位姿之间循环移动末端
+// （默认沿 Z 轴在较低位姿和较高位姿之间切换）。需配合 `setMoveMode(MoveP)` 调用，
+// 机械臂会使用笛卡尔插补器。
 //
-// SIGINT-safe shutdown: leaves the arm at the last commanded pose without disabling joints
-// (disabling would drop the arm). Run `piper_enable --disable` afterwards if you need to
-// fully release the joints.
+// 可安全响应 SIGINT 退出：停止时让机械臂保持在最后下发的位姿，不使能/失能关节
+// （失能会导致机械臂下坠）。如需完全释放关节，请在退出后运行 `piper_enable --disable`。
 //
-// Flags:
-//   --speed <0..100>   speed cap percentage (default 50)
-//   --period-ms <N>    half-period of the cartesian sweep in ms (default 2000)
-//   --duration-s <N>   total run duration in seconds (default: forever)
+// 参数：
+//   --speed <0..100>   速度上限百分比（默认 50）
+//   --period-ms <N>    笛卡尔往返半个周期的时长，单位 ms（默认 2000）
+//   --duration-s <N>   总运行时长，单位秒（默认永久运行）
 
 static std::atomic<bool> g_stop_requested{false};
+
+/// 记录 SIGINT/SIGTERM 信号，使主循环能在帧边界安全停止。
 static void on_signal(int) { g_stop_requested.store(true); }
 
+/// 入口函数：使能机械臂，并在两个笛卡尔位姿目标之间往复运动。
 int main(int argc, char* argv[])
 {
     int speed_pct = 50;
@@ -74,8 +76,8 @@ int main(int argc, char* argv[])
     std::cout << "Joints enabled. Switching to MoveP at " << speed_pct << "%.\n";
     piper.sendMotionCtrl2(CtrlMode::CanCmd, MoveMode::MoveP, static_cast<uint8_t>(speed_pct), MitMode::PositionVelocity);
 
-    // Two cartesian targets. Units: 0.001 mm for X/Y/Z, 0.001 deg for RX/RY/RZ.
-    // Defaults match piper_ctrl_end_pose.py: same XY/RY, swept Z between 215 mm and 260 mm.
+    // 两个笛卡尔目标。X/Y/Z 单位为 0.001 mm，RX/RY/RZ 单位为 0.001 度。
+    // 默认值与 piper_ctrl_end_pose.py 一致：保持 XY/RY 不变，Z 在 215 mm 和 260 mm 之间变化。
     const int32_t pose_low[6]  = {57000,  0,    215000, 0, 85000, 0};
     const int32_t pose_high[6] = {57000,  0,    260000, 0, 85000, 0};
 

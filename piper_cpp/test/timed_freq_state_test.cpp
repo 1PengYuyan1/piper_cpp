@@ -16,14 +16,16 @@ namespace
 
 struct Reading
 {
-    int n{0};
+    int n{0}; ///< 测试载荷值。
+
+    /// 将值转换为字符串，供 `StateSnapshot::toString()` 使用。
     std::string toString() const { return std::to_string(n); }
 };
 
-} // namespace
+} // 匿名命名空间
 
-// Timeouts are generous relative to the sleeps so a descheduled test thread cannot expire a
-// state before the "still healthy" assertions run.
+// 超时时间相对休眠时间设置得较宽裕，以免测试线程被调度挂起时，状态在“仍然健康”的断言执行前过期。
+// 验证新鲜度会独立于有效性过期。
 TEST(TimedFreqState, HealthExpiresAfterTheTimeout)
 {
     TimedFreqState<Reading> state;
@@ -36,6 +38,7 @@ TEST(TimedFreqState, HealthExpiresAfterTheTimeout)
     EXPECT_TRUE(state.isValid()) << "validity is about having received, not freshness";
 }
 
+// 验证配置 `kNoHealthTimeout` 的一次性状态会持续保持健康。
 TEST(TimedFreqState, NoTimeoutStaysHealthyOnceReceived)
 {
     TimedFreqState<Reading> state;
@@ -48,6 +51,7 @@ TEST(TimedFreqState, NoTimeoutStaysHealthyOnceReceived)
     EXPECT_TRUE(state.isHealthy()) << "a one-shot response does not go stale";
 }
 
+// 验证多部分消息的每个部分都必须保持新鲜，整体才健康。
 TEST(TimedFreqState, MultipartHealthNeedsEveryPartFresh)
 {
     TimedFreqState<Reading> state;
@@ -65,10 +69,11 @@ TEST(TimedFreqState, MultipartHealthNeedsEveryPartFresh)
     EXPECT_TRUE(state.isHealthy());
 }
 
+// 验证快照中的数据值与元数据始终来自同一次更新。
 TEST(TimedFreqState, SnapshotPairsValueWithItsOwnMetadata)
 {
-    // The writer keeps value and timestamp equal, so any snapshot where they differ mixed
-    // two updates. Separately locked getters did exactly that.
+    // 写入线程让数值和时间戳保持相等，因此快照中二者不同就说明混入了两次更新。
+    // 使用独立锁的读取接口此前正是会产生这种问题。
     TimedFreqState<Reading> state;
     std::atomic<bool> stop{false};
     std::thread writer(
@@ -96,6 +101,7 @@ TEST(TimedFreqState, SnapshotPairsValueWithItsOwnMetadata)
     EXPECT_EQ(mismatches, 0);
 }
 
+// 验证 `reset()` 会同时清除保存的数据值和到达记录。
 TEST(TimedFreqState, ResetForgetsValueAndArrivals)
 {
     TimedFreqState<Reading> state;

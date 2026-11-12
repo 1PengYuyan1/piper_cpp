@@ -1,3 +1,4 @@
+# 机械臂规划组的 KDL 逆运动学设置。超时单位为秒，搜索分辨率单位为弧度。
 manipulator:
   kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
   kinematics_solver_search_resolution: 0.005

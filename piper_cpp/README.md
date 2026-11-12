@@ -52,7 +52,7 @@ colcon workspace and build it like any other package. `piper_cpp` itself is a pl
 project (no ROS dependencies) -- colcon just drives the build.
 
 ```bash
-# from the workspace root, e.g. /ws
+# 在工作空间根目录执行，例如 /ws
 colcon build --packages-select piper_cpp
 source install/setup.bash
 ```
@@ -70,7 +70,7 @@ cd src/piper_cpp/piper_cpp
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 
-# optional: install to /usr/local (or set CMAKE_INSTALL_PREFIX to your prefix of choice)
+# 可选：安装到 /usr/local（也可将 CMAKE_INSTALL_PREFIX 设为首选前缀）
 sudo cmake --install build
 ```
 
@@ -83,7 +83,7 @@ The unit tests drive the CAN transport through a socketpair, so they need no ada
 
 ```bash
 ctest --test-dir build --output-on-failure
-# or, inside a colcon workspace:
+# 或者在 colcon 工作空间中：
 colcon test --packages-select piper_cpp
 ```
 
@@ -119,15 +119,15 @@ int main()
     piper.enableRobot();
     while (!piper.isEnabled()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
-    // Motion mode must be set explicitly after enable, or position commands are ignored.
+    // 使能后必须显式设置运动模式，否则位置命令会被忽略。
     piper.sendMotionCtrl2(CtrlMode::CanCmd, MoveMode::MoveJ, /*speed=*/30,
                           MitMode::PositionVelocity);
 
-    piper.controlJoints(0, 0, 0, 0, 0, 0);          // millideg
-    piper.controlGripper(0, 1000, GripperStatusCode::Enable);  // pos in 0.001 mm, effort
+    piper.controlJoints(0, 0, 0, 0, 0, 0);          // 毫度
+    piper.controlGripper(0, 1000, GripperStatusCode::Enable);  // 位置单位 0.001 mm，以及力矩
 
     auto js = piper.getArmJointStates();
-    if (js.is_valid) { /* js.value.joint_1 ... joint_6 in millideg */ }
+    if (js.is_valid) { /* js.value.joint_1 ... joint_6 单位为毫度 */ }
 
     piper.disconnectPort(std::chrono::milliseconds{200});
 }
@@ -185,17 +185,17 @@ prerequisites.
 
 ```
 piper_cpp/
-├── include/piper_cpp/        # public headers
-│   ├── interface/            # PiperInterfaceV2 (main entry point)
-│   ├── protocol/             # PiperParserV2 (CAN frame decode)
-│   ├── types/                # message structs + control enums
-│   ├── feedback/             # feedback message definitions
-│   ├── std_can_interface.h   # SocketCAN wrapper
-│   ├── can_utils.h           # CAN bus bring-up helpers
-│   ├── fk.h                  # forward kinematics
-│   └── piper_params.h        # arm geometry + DH params
-├── src/                      # implementations
-└── scripts/                  # CLI binaries
+├── include/piper_cpp/        # 公共头文件
+│   ├── interface/            # PiperInterfaceV2（主要入口）
+│   ├── protocol/             # PiperParserV2（CAN 帧解码）
+│   ├── types/                # 消息结构体 + 控制枚举
+│   ├── feedback/             # 反馈消息定义
+│   ├── std_can_interface.h   # SocketCAN 封装
+│   ├── can_utils.h           # CAN 总线启动辅助函数
+│   ├── fk.h                  # 正运动学
+│   └── piper_params.h        # 机械臂几何 + DH 参数
+├── src/                      # 实现文件
+└── scripts/                  # 命令行程序
 ```
 
 ## License

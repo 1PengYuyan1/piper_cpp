@@ -5,15 +5,16 @@
 #include <string>
 #include <thread>
 
-// One-shot leader/follower role setter. Mirrors `piper_set_master.py` / `piper_set_slave.py`.
+// 一次性设置主从角色的工具。对应 `piper_set_master.py` / `piper_set_slave.py`。
 //
-// IMPORTANT: when switching from master back to slave, the arm must be POWER-CYCLED before
-// motion commands take effect again. The setting is persistent across reboots until changed.
+// 重要：从主臂切回从臂时，必须重新上电，运动命令才会重新生效。
+// 该设置会跨重启持久保存，直到再次修改。
 //
-// Flags (one is required):
-//   --master    Set this arm as the leader/teaching arm (gravity-comp free-drive, ignores ctrl).
-//   --slave     Set this arm as the follower/motion-output arm (the normal SDK control mode).
+// 参数（必须指定一个）：
+//   --master    将本机械臂设置为主臂/示教臂（重力补偿自由拖动，忽略控制命令）。
+//   --slave     将本机械臂设置为从臂/运动输出臂（正常 SDK 控制模式）。
 
+/// 入口函数：保存请求的主臂/从臂角色配置。
 int main(int argc, char* argv[])
 {
     enum class Role

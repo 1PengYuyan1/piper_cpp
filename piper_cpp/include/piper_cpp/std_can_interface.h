@@ -23,11 +23,23 @@
 namespace piper_cpp
 {
 
+/// Linux SocketCAN 原始套接字的轻量 RAII 封装。
+///
+/// 可选回调会在 `readCanMessage()` 中同步调用，并接收每个有效的 `can_frame`。
+/// 本类拥有套接字和唤醒描述符，禁止拷贝。
 class StdCanInterface
 {
 public:
+    /// 接收回调：帧数据以及套接字接收时间戳（单位秒）。
     using CanCallback = std::function<void(const struct can_frame&, double)>;
 
+    /// 打开指定名称的 SocketCAN 接口。
+    /// @param channel_name 接口名称，例如 `"can0"`。
+    /// @param expected_bitrate 当 `judge_flag` 为 true 时要求匹配的比特率。
+    /// @param judge_flag 打开前校验接口是否存在、链路是否启用以及比特率是否正确。
+    /// @param auto_init 为 true 时立即打开并绑定套接字；否则需手动调用 `init()`。
+    /// @param callback `readCanMessage()` 使用的可选帧回调。
+    /// @throws std::runtime_error 接口校验或唤醒描述符创建失败时抛出。
     StdCanInterface(
         std::string channel_name = "can0", int expected_bitrate = 1000000, bool judge_flag = true,
         bool auto_init = true, CanCallback callback = nullptr
@@ -35,7 +47,7 @@ public:
         : channel_name_(std::move(channel_name)), expected_bitrate_(expected_bitrate), sock_(-1), wake_fd_(-1),
           callback_(std::move(callback))
     {
-        // Validate before creating the eventfd: a throwing constructor runs no destructor.
+        // 先完成校验再创建 eventfd：构造函数抛出异常时不会执行析构函数。
         if (judge_flag)
             judgeCanInfo();
         wake_fd_ = makeWakeFd();
@@ -43,9 +55,9 @@ public:
             init();
     }
 
-    /// Adopt an already-open socket that delivers one `can_frame` per datagram (a raw CAN socket,
-    /// or a socketpair in tests). Takes ownership of `socket_fd`. The transport is single-use:
-    /// `init()` is a no-op while it is open and cannot reopen it after `close()`.
+    /// 接管一个已打开的套接字，该套接字每个数据报交付一个 `can_frame`（可以是原始 CAN 套接字，
+    /// 也可以是测试中的 socketpair）。本类接管 `socket_fd` 的所有权。该传输对象只能使用一次：
+    /// 打开期间 `init()` 是空操作，调用 `close()` 后也无法重新打开。
     explicit StdCanInterface(int socket_fd, CanCallback callback = nullptr)
         : channel_name_(), expected_bitrate_(0), sock_(socket_fd), wake_fd_(makeWakeFd()),
           callback_(std::move(callback))
@@ -55,18 +67,20 @@ public:
             perror("setsockopt SO_TIMESTAMP");
     }
 
-    // Owns file descriptors, so copying would double-close them.
+    // 本类拥有文件描述符，拷贝会导致重复关闭。
     StdCanInterface(const StdCanInterface&) = delete;
     StdCanInterface& operator=(const StdCanInterface&) = delete;
 
+    /// 释放套接字所有权并关闭唤醒描述符。
     ~StdCanInterface()
     {
         close();
         ::close(wake_fd_);
     }
 
-    /// Open and bind the raw CAN socket. On failure nothing is kept, so a later call retries
-    /// from scratch instead of reporting an unbound socket as open.
+    /// 打开并绑定原始 CAN 套接字。失败时不会保留任何资源，因此后续调用会从头重试，
+    /// 而不会把未绑定的套接字误报为已打开。
+    /// @return 调用后套接字已打开则返回 true，失败时返回 false。
     bool init()
     {
         if (sock_ != -1)
@@ -99,11 +113,12 @@ public:
             ::close(fd);
             return false;
         }
-        drainWake(); // an interrupt left over from a previous session must not cancel the first read
+        drainWake(); // 上一次会话遗留的中断通知不能取消本次的第一次读取。
         sock_ = fd;
         return true;
     }
 
+    /// 关闭 CAN 套接字；可安全重复调用。
     void close()
     {
         if (sock_ >= 0)
@@ -113,6 +128,8 @@ public:
         }
     }
 
+    /// 校验配置的接口存在、已启用，且比特率符合预期。
+    /// @throws std::runtime_error 任一项检查失败时抛出。
     void judgeCanInfo()
     {
         if (!isInterfaceAvailable())
@@ -127,10 +144,9 @@ public:
             );
     }
 
-    /// Block until one frame arrives and hand it to the callback, or until `interruptRead()` is
-    /// called. Returns true only when a frame was delivered to the callback: false after an
-    /// interrupt, for a datagram that is not a whole `can_frame` (dropped), and once the socket
-    /// has died (interface down, peer gone), after which `isOpen()` is false.
+    /// 阻塞等待一个帧到达并交给回调，或等待 `interruptRead()` 被调用。仅在帧已交付给回调时
+    /// 返回 true；发生中断、收到不足一个完整 `can_frame` 的数据报（已丢弃）或套接字已失效
+    /// （接口关闭、对端消失）时返回 false，套接字失效后 `isOpen()` 为 false。
     bool readCanMessage()
     {
         if (sock_ < 0)
@@ -171,8 +187,7 @@ public:
             return false;
         if (nbytes <= 0)
         {
-            // Error or EOF: the socket will report this on every poll, so close it rather than
-            // let callers spin on it.
+            // 错误或 EOF：套接字会在每次 poll 时持续报告该状态，因此直接关闭，避免调用方空转。
             if (nbytes < 0)
                 perror("recvmsg");
             close();
@@ -202,16 +217,20 @@ public:
         return false;
     }
 
+    /// 当前拥有且已打开 CAN 套接字时返回 true。
     bool isOpen() const { return sock_ >= 0; }
 
-    /// Wake a thread blocked in `readCanMessage()`, which then returns false. Safe to call from
-    /// any thread. If no read is in progress, the next `readCanMessage()` returns false once.
+    /// 唤醒阻塞在 `readCanMessage()` 中的线程，使其返回 false。可从任意线程安全调用。
+    /// 如果当前没有读取操作在进行，则下一次 `readCanMessage()` 会返回一次 false。
     void interruptRead() { eventfd_write(wake_fd_, 1); }
 
-    /// Replace the receive callback. Not synchronised with `readCanMessage()`; set it before
-    /// reading starts.
+    /// 替换接收回调。该操作不与 `readCanMessage()` 同步；请在开始读取前设置。
     void setCallback(CanCallback callback) { callback_ = std::move(callback); }
 
+    /// 发送一个经典 CAN 帧。
+    /// @param id 标准 11 位 CAN 标识符。
+    /// @param data 数据区字节；最多发送 8 字节。
+    /// @return 写入成功返回 true；套接字已关闭或写入失败时返回 false。
     bool sendCanMessage(uint32_t id, const std::vector<uint8_t>& data)
     {
         if (sock_ < 0)
@@ -225,6 +244,7 @@ public:
         return write(sock_, &frame, sizeof(frame)) > 0;
     }
 
+    /// 发现 CAN 接口并仅返回接口名称。
     static std::vector<std::string> getCanPorts()
     {
         std::vector<std::string> ports;
@@ -233,6 +253,7 @@ public:
         return ports;
     }
 
+    /// 返回指定接口的状态、类型和比特率摘要，便于阅读和打印。
     static std::string getCanPortInfo(const std::string& iface)
     {
         std::ifstream op("/sys/class/net/" + iface + "/operstate");
@@ -245,12 +266,15 @@ public:
     }
 
 private:
+    /// 检查接口是否出现在 `/sys/class/net` 下。
     bool isInterfaceAvailable()
     {
         std::ifstream f("/sys/class/net/" + channel_name_ + "/operstate");
         return f.good();
     }
 
+    /// 创建用于唤醒阻塞中 `readCanMessage()` 的 eventfd。
+    /// @throws std::runtime_error 描述符创建失败时抛出。
     static int makeWakeFd()
     {
         int fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -259,6 +283,7 @@ private:
         return fd;
     }
 
+    /// 以非阻塞方式消费一个待处理的唤醒通知。
     void drainWake()
     {
         eventfd_t value;
@@ -275,6 +300,6 @@ private:
     CanCallback callback_;
 };
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间
 
 #endif // PIPER_CPP_STD_CAN_INTERFACE_H

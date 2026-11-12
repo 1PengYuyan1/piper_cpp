@@ -1,6 +1,6 @@
 #pragma once
 
-/// Umbrella header for Piper C++ types
+/// Piper C++ 消息、控制和反馈类型的汇总头文件。
 
 #include "piper_cpp/types/common.h"
 #include "piper_cpp/types/control.h"

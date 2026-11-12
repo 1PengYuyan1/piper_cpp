@@ -30,6 +30,18 @@ from moveit_configs_utils import MoveItConfigsBuilder
 
 
 def _build_actions(context, *args, **kwargs):
+    """构建 ros2_control 与 MoveIt 的组合启动动作图。
+
+    启动时会根据 ``with_gripper`` 参数选择 URDF、SRDF 和控制器配置，
+    确保纯机械臂与机械臂加夹爪两种会话保持一致。
+
+    参数:
+        context: 用于解析 ``LaunchConfiguration`` 值的 launch 上下文。
+
+    返回:
+        包含 piper_cpp_ros 启动、move_group 和 RViz 的动作列表。
+    """
+    # 一次性解析参数；保留夹爪参数的原始字符串，供被包含的 launch 使用。
     use_real_hardware = LaunchConfiguration("use_real_hardware").perform(context)
     can_interface = LaunchConfiguration("can_interface").perform(context)
     speed_pct = LaunchConfiguration("speed_pct").perform(context)
@@ -41,6 +53,7 @@ def _build_actions(context, *args, **kwargs):
         context
     )
 
+    # 通过 ament 索引定位 MoveIt 和 ros2_control 的共享资源。
     moveit_share = get_package_share_directory("piper_cpp_moveit")
     piper_ros_share = get_package_share_directory("piper_cpp_ros")
 
@@ -49,6 +62,7 @@ def _build_actions(context, *args, **kwargs):
         moveit_share, "config", "moveit_controllers.yaml"
     )
 
+    # 选择匹配的 URDF/SRDF 变体；仅当对应关节真实存在时才传递夹爪专用硬件参数。
     if with_gripper:
         urdf_xacro = os.path.join(
             piper_ros_share, "urdf", "piper_with_gripper_with_ros2_control.urdf.xacro"
@@ -74,6 +88,8 @@ def _build_actions(context, *args, **kwargs):
             "go_to_zero_on_activate": go_to_zero_on_activate,
         }
 
+    # 使用本包的机器人描述、逆运动学、限制、控制器映射和 OMPL 规划流程，
+    # 组装标准 MoveIt 配置。
     moveit_config = (
         MoveItConfigsBuilder("piper", package_name="piper_cpp_moveit")
         .robot_description(file_path=urdf_xacro, mappings=urdf_mappings)
@@ -87,8 +103,8 @@ def _build_actions(context, *args, **kwargs):
         .to_moveit_configs()
     )
 
-    # Bring up piper_cpp_ros (controller_manager, robot_state_publisher, JSB, JTC, plus
-    # gripper_controller when with_gripper is true).
+    # 启动 piper_cpp_ros（controller_manager、robot_state_publisher、JSB、JTC，
+    # 以及在 with_gripper 为 true 时启动 gripper_controller）。
     piper_ros_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             PathJoinSubstitution(
@@ -106,6 +122,7 @@ def _build_actions(context, *args, **kwargs):
         }.items(),
     )
 
+    # move_group 执行规划，并将轨迹转发给已启动的关节轨迹控制器（JTC）。
     move_group_node = Node(
         package="moveit_ros_move_group",
         executable="move_group",
@@ -113,6 +130,7 @@ def _build_actions(context, *args, **kwargs):
         parameters=[moveit_config.to_dict()],
     )
 
+    # RViz 使用与 move_group 相同的机器人模型和规划配置。
     rviz_config = os.path.join(moveit_share, "rviz", "piper_moveit.rviz")
     rviz_node = Node(
         package="rviz2",
@@ -133,6 +151,7 @@ def _build_actions(context, *args, **kwargs):
 
 
 def generate_launch_description():
+    """声明硬件与 MoveIt 组合启动的参数和入口。"""
     return LaunchDescription(
         [
             DeclareLaunchArgument(

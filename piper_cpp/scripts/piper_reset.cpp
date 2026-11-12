@@ -5,28 +5,27 @@
 #include <string>
 #include <thread>
 
-// One-shot reset for the Piper arm. Sends `0x150` with `EmergencyStop::Resume` (0x02), which
-// the firmware treats as a "reset arm" command: it drops power to all joints, clears every
-// latched error code, and resets internal state flags. Mirror of `piper_ctrl_reset.py`.
+// Piper 机械臂的一次性复位工具。发送带有 `EmergencyStop::Resume`（0x02）的 `0x150` 消息，
+// 固件会将其视为“复位机械臂”命令：切断所有关节电源、清除全部已锁存错误码，并重置内部状态标志。
+// 对应 `piper_ctrl_reset.py`。
 //
-// IMPORTANT: this drops power immediately. The arm WILL fall under gravity unless physically
-// supported. Catch the wrist or rest the arm before running.
+// 重要：该操作会立即切断电源。若无物理支撑，机械臂必定会在重力作用下坠落。
+// 运行前请托住腕部或将机械臂放稳。
 //
-// Common use cases:
-//   - The arm has latched a fault that won't clear via `clearJointError()`.
-//   - The arm is in a stuck state from a previous control session (MIT mode left active,
-//     drag-teach mode left active, etc.) and you want a clean slate.
-//   - You want to use this in scripts as a software-equivalent of a power cycle for the
-//     arm-controller's runtime state (firmware-stored config like master/slave role and
-//     installation pos is preserved -- only runtime state is cleared).
+// 常见用途：
+//   - 机械臂锁存了无法通过 `clearJointError()` 清除的故障。
+//   - 机械臂因上一次控制会话遗留了卡死状态（例如 MIT 模式或拖动示教模式仍处于激活状态），
+//     需要恢复到干净状态。
+//   - 在脚本中模拟一次重新上电，以重置臂控运行状态（主从角色和安装方向等固件存储配置会保留，
+//     仅清除运行时状态）。
 //
-// After reset you'll need to call `enableRobot()` and re-establish motion mode before
-// commanding motion again.
+// 复位后需要重新调用 `enableRobot()` 并重新设置运动模式，才能再次下发运动命令。
 //
-// Usage:
-//   piper_reset            # confirms first; pass --force to skip the prompt
-//   piper_reset --force    # send the reset immediately, no confirmation
+// 用法：
+//   piper_reset            # 先请求确认；传入 --force 可跳过提示
+//   piper_reset --force    # 立即发送复位命令，不再确认
 
+/// 入口函数：确认后发送软件复位命令。
 int main(int argc, char* argv[])
 {
     bool force = false;

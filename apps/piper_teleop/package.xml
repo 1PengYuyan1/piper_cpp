@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>piper_teleop</name>
+  <version>0.1.0</version>
+  <description>
+    Application-layer Piper teleoperation modules providing single-arm gravity
+    compensation and software-defined master/slave bilateral teleoperation while
+    reusing the piper_cpp CAN/protocol stack.
+  </description>
+  <maintainer email="maintainer@example.com">Piper Teleop Maintainer</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>ament_index_cpp</depend>
+  <depend>kdl_parser</depend>
+  <depend>orocos_kdl</depend>
+  <depend>piper_cpp</depend>
+  <exec_depend>piper_description</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

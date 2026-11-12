@@ -20,9 +20,12 @@ namespace piper_cpp_ros
 
 namespace
 {
+/// 硬件组件所有日志消息共用的 ROS logger 名称。
 constexpr auto kLogger = "PiperHardware";
-} // namespace
+} // 匿名命名空间
 
+// 生命周期第 1 步：校验 URDF 声明的关节布局并解析硬件参数。
+// 此处不得访问 CAN 总线，以便在开始任何 I/O 前报告配置错误。
 hardware_interface::CallbackReturn
     PiperHardware::on_init(const hardware_interface::HardwareComponentInterfaceParams& params)
 {
@@ -31,11 +34,14 @@ hardware_interface::CallbackReturn
         return hardware_interface::CallbackReturn::ERROR;
     }
 
+    // 从 URDF 的 <hardware> 块中读取 <param name="key" value="..."/> 参数。
     auto get_param = [&](const std::string& key, const std::string& def) -> std::string
     {
         auto it = info_.hardware_parameters.find(key);
         return it != info_.hardware_parameters.end() ? it->second : def;
     };
+    // 接受 ros2_control YAML/URDF 中常见的文本布尔值；
+    // 数值缺失或格式错误时使用调用方提供的默认值。
     auto parse_bool = [](const std::string& v, bool def) -> bool
     {
         if (v == "true" || v == "True" || v == "1")
@@ -46,6 +52,7 @@ hardware_interface::CallbackReturn
     };
 
     can_interface_ = get_param("can_interface", "can0");
+    // 速度值无效或越界时回退到安全默认值，而不是直接中止。
     try
     {
         speed_pct_ = std::stoi(get_param("speed_pct", "30"));
@@ -69,7 +76,7 @@ hardware_interface::CallbackReturn
     {
         gripper_max_effort_nm_ = 1.0;
     }
-    // Gripper firmware accepts 0..5000 milli-N*m (0..5 N*m).
+    // 夹爪固件接受 0..5000 毫牛·米（0..5 N*m）。
     {
         long milli = std::lround(gripper_max_effort_nm_ * 1000.0);
         if (milli < 0)
@@ -79,6 +86,7 @@ hardware_interface::CallbackReturn
         gripper_effort_milli_nm_ = static_cast<uint16_t>(milli);
     }
 
+    // URDF 必须声明恰好六个机械臂关节；启用夹爪时，其后还需包含一个夹爪关节。
     const std::size_t expected_joints = kArmJoints + (with_gripper_ ? 1u : 0u);
     if (info_.joints.size() != expected_joints)
     {
@@ -89,11 +97,13 @@ hardware_interface::CallbackReturn
         return hardware_interface::CallbackReturn::ERROR;
     }
 
+    // 缓冲区长度固定为机械臂关节数；夹爪数据使用下方独立标量保存。
     hw_states_position_.assign(kArmJoints, 0.0);
     hw_states_velocity_.assign(kArmJoints, 0.0);
     hw_states_effort_.assign(kArmJoints, 0.0);
     hw_commands_position_.assign(kArmJoints, 0.0);
 
+    // 在创建任何导出接口之前，先校验所有机械臂关节。
     for (std::size_t i = 0; i < kArmJoints; ++i)
     {
         const auto& joint = info_.joints[i];
@@ -187,6 +197,7 @@ hardware_interface::CallbackReturn
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
+// 生命周期第 2 步：创建 piper_cpp 接口并启动其 CAN 接收/反馈线程。
 hardware_interface::CallbackReturn PiperHardware::on_configure(const rclcpp_lifecycle::State&)
 {
     piper_ = std::make_unique<piper_cpp::PiperInterfaceV2>(can_interface_);
@@ -200,6 +211,8 @@ hardware_interface::CallbackReturn PiperHardware::on_configure(const rclcpp_life
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
+// 生命周期第 3 步：将硬件置于安全可控状态，并使用实时反馈初始化全部命令缓冲区，
+// 使控制器管理器的第一次写入不会造成位置跳变。
 hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifecycle::State&)
 {
     using namespace std::chrono_literals;
@@ -212,6 +225,7 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
     }
 
     RCLCPP_INFO(rclcpp::get_logger(kLogger), "Enabling joint motors...");
+    // 使能所有电机，然后等待异步状态反馈确认结果。
     if (!piper_->enableRobot())
     {
         RCLCPP_ERROR(rclcpp::get_logger(kLogger), "Failed to send the enable command.");
@@ -228,6 +242,7 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
         std::this_thread::sleep_for(50ms);
     }
 
+    // 使用直接 CAN 关节目标，并启用 MoveJ 限速与位置/速度 MIT 模式。
     if (!piper_->sendMotionCtrl2(
             piper_cpp::CtrlMode::CanCmd, piper_cpp::MoveMode::MoveJ, static_cast<uint8_t>(speed_pct_),
             piper_cpp::MitMode::PositionVelocity
@@ -238,6 +253,7 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
     }
     RCLCPP_INFO(rclcpp::get_logger(kLogger), "Motion mode: CanCmd / MoveJ / %d%% / PositionVelocity.", speed_pct_);
 
+    // 可选地在交给控制器管理器之前先回到零位。
     if (go_to_zero_on_activate_)
     {
         RCLCPP_INFO(
@@ -257,9 +273,8 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
         }
     }
 
-    // Sample current pose into both state and command buffers so the first write() doesn't
-    // jolt the joints away from their current position (mostly defensive). Fresh feedback is
-    // required: a cached pose from before an outage is not where the arm is now.
+    // 将当前位姿同时写入状态缓冲区和命令缓冲区，避免首次 write() 使关节从当前位置突然跳动
+    // （主要起防护作用）。必须使用最新反馈：断线前缓存的位姿并不代表机械臂当前所在位置。
     auto js = piper_->getArmJointStates();
     auto wait_t0 = steady_clock::now();
     while (!js.is_healthy)
@@ -280,6 +295,7 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
     hw_states_position_[5] = mdToRad(js.value.joint_6);
     hw_commands_position_ = hw_states_position_;
 
+    // 等待夹爪反馈，以便安全初始化其状态与命令缓冲区。
     if (with_gripper_)
     {
         auto gs = piper_->getGripperStates();
@@ -301,9 +317,8 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
             gs = piper_->getGripperStates();
         }
 
-        // Optionally set the current gripper position as zero. This re-calibrates the gripper
-        // at whatever pose the jaws happen to be in right now -- only enable if you always
-        // activate from a known reference (typically fully closed).
+        // 可选地将当前夹爪位置设为零点。该操作会以夹爪当前实际位置重新校准零点；
+        // 只有在每次激活时都从已知参考位置（通常是完全闭合）开始时才应启用。
         if (home_gripper_on_activate_)
         {
             RCLCPP_INFO(
@@ -316,7 +331,7 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
                 return hardware_interface::CallbackReturn::ERROR;
             }
             std::this_thread::sleep_for(50ms);
-            gs = piper_->getGripperStates(); // refresh post-zero
+            gs = piper_->getGripperStates(); // 置零后刷新状态。
         }
 
         hw_state_gripper_position_ = static_cast<double>(gs.value.grippers_angle) * kUmToM;
@@ -333,25 +348,26 @@ hardware_interface::CallbackReturn PiperHardware::on_activate(const rclcpp_lifec
         }
     }
 
+    // 仅在所有状态和命令缓冲区都一致后才发布激活状态。
     active_.store(true, std::memory_order_release);
     RCLCPP_INFO(rclcpp::get_logger(kLogger), "Activated. Ready to stream joint targets.");
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
+// 停止发送命令，但保持电机使能，使固件继续维持最后的目标位置。
 hardware_interface::CallbackReturn PiperHardware::on_deactivate(const rclcpp_lifecycle::State&)
 {
-    // Stop streaming targets. The arm firmware holds the last commanded pose against gravity;
-    // do NOT disable the joint motors here -- that would drop the arm.
+    // 停止发送目标。机械臂固件会抗重力保持最后命令位姿；此处不要失能关节电机，否则机械臂会下坠。
     active_.store(false, std::memory_order_release);
     RCLCPP_INFO(rclcpp::get_logger(kLogger), "Deactivated. Joints left enabled and holding last commanded pose.");
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
+// 释放故障的 CAN 会话；电机被有意保持使能并维持当前位置。
 hardware_interface::CallbackReturn PiperHardware::on_error(const rclcpp_lifecycle::State&)
 {
-    // Reached after read() or write() returned ERROR. Stop streaming and release the CAN port
-    // so a later configure starts a fresh session; the joint motors are left as they are, so
-    // the arm keeps holding its last target.
+    // read() 或 write() 返回 ERROR 后进入这里。停止发送并释放 CAN 端口，使后续配置能够开启
+    // 新的会话；关节电机保持原状态，因此机械臂会继续维持最后的目标位姿。
     active_.store(false, std::memory_order_release);
     if (piper_)
     {
@@ -362,6 +378,7 @@ hardware_interface::CallbackReturn PiperHardware::on_error(const rclcpp_lifecycl
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
+// 生命周期清理：关闭 CAN 端口并销毁 piper_cpp 接口。
 hardware_interface::CallbackReturn PiperHardware::on_cleanup(const rclcpp_lifecycle::State&)
 {
     if (piper_)
@@ -373,6 +390,8 @@ hardware_interface::CallbackReturn PiperHardware::on_cleanup(const rclcpp_lifecy
     return hardware_interface::CallbackReturn::SUCCESS;
 }
 
+// 仅导出 URDF 声明的状态接口；缓冲区在 on_init() 中确定大小，
+// 因此接口地址在本组件生命周期内保持稳定。
 std::vector<hardware_interface::StateInterface> PiperHardware::export_state_interfaces()
 {
     std::vector<hardware_interface::StateInterface> ifaces;
@@ -403,6 +422,7 @@ std::vector<hardware_interface::StateInterface> PiperHardware::export_state_inte
     return ifaces;
 }
 
+// 每个机械臂关节及可选夹爪都恰好导出一个位置命令接口。
 std::vector<hardware_interface::CommandInterface> PiperHardware::export_command_interfaces()
 {
     std::vector<hardware_interface::CommandInterface> ifaces;
@@ -419,12 +439,13 @@ std::vector<hardware_interface::CommandInterface> PiperHardware::export_command_
     return ifaces;
 }
 
+// 将最新反馈复制到状态缓冲区。逐关节高速帧提供速度和力矩，常规关节帧提供位置。
 hardware_interface::return_type PiperHardware::read(const rclcpp::Time&, const rclcpp::Duration&)
 {
     if (!piper_)
         return hardware_interface::return_type::ERROR;
-    // While active, the controllers act on these states, so stale feedback must stop them
-    // rather than be reported as current. Before activation the arm may simply not be up yet.
+    // 激活期间，控制器会基于这些状态工作，因此反馈过期时必须停止控制器，而不能把旧反馈当作当前值。
+    // 激活前机械臂可能只是尚未启动完成。
     const bool active = active_.load(std::memory_order_acquire);
     auto js = piper_->getArmJointStates();
     if (active && !js.is_healthy)
@@ -468,6 +489,8 @@ hardware_interface::return_type PiperHardware::read(const rclcpp::Time&, const r
     return hardware_interface::return_type::OK;
 }
 
+// 将 ROS 侧 SI 单位转换为协议整数单位，校验完整命令集，
+// 然后发送关节目标，最后发送可选的夹爪目标。
 hardware_interface::return_type PiperHardware::write(const rclcpp::Time&, const rclcpp::Duration&)
 {
     if (!piper_)
@@ -475,8 +498,7 @@ hardware_interface::return_type PiperHardware::write(const rclcpp::Time&, const 
     if (!active_.load(std::memory_order_acquire))
         return hardware_interface::return_type::OK;
 
-    // Validate the whole command set before sending any of it, so a bad value cannot leave the
-    // arm with a partial target.
+    // 发送前先校验整组命令，避免错误数值导致机械臂只收到部分目标。
     std::array<int32_t, kArmJoints> targets_md{};
     for (std::size_t i = 0; i < kArmJoints; ++i)
     {
@@ -521,6 +543,7 @@ hardware_interface::return_type PiperHardware::write(const rclcpp::Time&, const 
     return hardware_interface::return_type::OK;
 }
 
-} // namespace piper_cpp_ros
+} // piper_cpp_ros 命名空间
 
+// 向 pluginlib 注册 PiperHardware，使 ros2_control 能根据 URDF 实例化该插件。
 PLUGINLIB_EXPORT_CLASS(piper_cpp_ros::PiperHardware, hardware_interface::SystemInterface)

@@ -13,15 +13,17 @@ namespace ArmMsgFeedbackStatusEnum
 
 enum class CtrlMode : uint8_t
 {
-    STANDBY = 0x00,
-    CAN_CTRL = 0x01,
-    TEACHING_MODE = 0x02,
-    ETHERNET_CONTROL_MODE = 0x03,
-    WIFI_CONTROL_MODE = 0x04,
-    REMOTE_CONTROL_MODE = 0x05,
-    LINKAGE_TEACHING_INPUT_MODE = 0x06,
-    OFFLINE_TRAJECTORY_MODE = 0x07
+    STANDBY = 0x00,                   ///< 待机状态，忽略运动命令。
+    CAN_CTRL = 0x01,                  ///< 直接通过 CAN 总线控制。
+    TEACHING_MODE = 0x02,             ///< 示教器/示教模式。
+    ETHERNET_CONTROL_MODE = 0x03,     ///< 以太网控制模式。
+    WIFI_CONTROL_MODE = 0x04,         ///< Wi-Fi 控制模式。
+    REMOTE_CONTROL_MODE = 0x05,       ///< 遥控输入模式。
+    LINKAGE_TEACHING_INPUT_MODE = 0x06, ///< 联动/遥操作中的主臂输入模式。
+    OFFLINE_TRAJECTORY_MODE = 0x07    ///< 离线轨迹回放模式。
 };
+
+/// 返回控制模式的符号名称和总线取值。
 inline std::string toString(CtrlMode mode)
 {
     switch (mode)
@@ -49,23 +51,25 @@ inline std::string toString(CtrlMode mode)
 
 enum class ArmStatus : uint8_t
 {
-    NORMAL = 0x00,
-    EMERGENCY_STOP = 0x01,
-    NO_SOLUTION = 0x02,
-    SINGULARITY_POINT = 0x03,
-    TARGET_POS_EXCEEDS_LIMIT = 0x04,
-    JOINT_COMMUNICATION_ERR = 0x05,
-    JOINT_BRAKE_NOT_RELEASED = 0x06,
-    COLLISION_OCCURRED = 0x07,
-    OVERSPEED_DURING_TEACHING_DRAG = 0x08,
-    JOINT_STATUS_ERR = 0x09,
-    OTHER_ERR = 0x0A,
-    TEACHING_RECORD = 0x0B,
-    TEACHING_EXECUTION = 0x0C,
-    TEACHING_PAUSE = 0x0D,
-    MAIN_CONTROLLER_NTC_OVER_TEMPERATURE = 0x0E,
-    RELEASE_RESISTOR_NTC_OVER_TEMPERATURE = 0x0F
+    NORMAL = 0x00,                              ///< 无故障。
+    EMERGENCY_STOP = 0x01,                      ///< 急停已触发。
+    NO_SOLUTION = 0x02,                         ///< 无逆运动学解。
+    SINGULARITY_POINT = 0x03,                   ///< 机械臂处于或接近奇异点。
+    TARGET_POS_EXCEEDS_LIMIT = 0x04,            ///< 目标位置超出允许工作空间。
+    JOINT_COMMUNICATION_ERR = 0x05,             ///< 关节通信故障。
+    JOINT_BRAKE_NOT_RELEASED = 0x06,            ///< 关节抱闸未释放。
+    COLLISION_OCCURRED = 0x07,                  ///< 碰撞保护触发。
+    OVERSPEED_DURING_TEACHING_DRAG = 0x08,      ///< 拖动示教期间超过速度限制。
+    JOINT_STATUS_ERR = 0x09,                    ///< 关节报告错误状态。
+    OTHER_ERR = 0x0A,                           ///< 未分类错误。
+    TEACHING_RECORD = 0x0B,                     ///< 正在录制示教轨迹。
+    TEACHING_EXECUTION = 0x0C,                  ///< 正在执行示教轨迹。
+    TEACHING_PAUSE = 0x0D,                      ///< 示教轨迹执行已暂停。
+    MAIN_CONTROLLER_NTC_OVER_TEMPERATURE = 0x0E, ///< 主控制器过热。
+    RELEASE_RESISTOR_NTC_OVER_TEMPERATURE = 0x0F ///< 泄放电阻过热。
 };
+
+/// 返回机械臂状态的符号名称和总线取值。
 inline std::string toString(ArmStatus s)
 {
     switch (s)
@@ -109,13 +113,15 @@ inline std::string toString(ArmStatus s)
 
 enum class ModeFeed : uint8_t
 {
-    MOVE_P = 0x00,
-    MOVE_J = 0x01,
-    MOVE_L = 0x02,
-    MOVE_C = 0x03,
-    MOVE_M = 0x04,
-    MOVE_CPV = 0x05
+    MOVE_P = 0x00,   ///< 笛卡尔空间点到点运动。
+    MOVE_J = 0x01,   ///< 关节空间插补运动。
+    MOVE_L = 0x02,   ///< 笛卡尔空间直线运动。
+    MOVE_C = 0x03,   ///< 笛卡尔空间圆弧运动。
+    MOVE_M = 0x04,   ///< MIT 力矩/位置混合模式。
+    MOVE_CPV = 0x05  ///< 连续位置+速度模式。
 };
+
+/// 返回运动模式的符号名称和总线取值。
 inline std::string toString(ModeFeed m)
 {
     switch (m)
@@ -139,15 +145,17 @@ inline std::string toString(ModeFeed m)
 
 enum class TeachingState : uint8_t
 {
-    DISABLED = 0x00,
-    START_RECORDING = 0x01,
-    STOP_RECORDING = 0x02,
-    EXECUTE_TRAJECTORY = 0x03,
-    PAUSE_EXECUTION = 0x04,
-    RESUME_EXECUTION = 0x05,
-    TERMINATE_EXECUTION = 0x06,
-    MOVE_TO_START = 0x07
+    DISABLED = 0x00,          ///< 示教/轨迹回放未启用。
+    START_RECORDING = 0x01,   ///< 开始录制示教轨迹。
+    STOP_RECORDING = 0x02,    ///< 停止录制。
+    EXECUTE_TRAJECTORY = 0x03, ///< 执行已录制的轨迹。
+    PAUSE_EXECUTION = 0x04,   ///< 暂停回放。
+    RESUME_EXECUTION = 0x05,  ///< 恢复回放。
+    TERMINATE_EXECUTION = 0x06, ///< 终止回放。
+    MOVE_TO_START = 0x07      ///< 移动到轨迹起点。
 };
+
+/// 返回示教状态的符号名称和总线取值。
 inline std::string toString(TeachingState t)
 {
     switch (t)
@@ -175,9 +183,11 @@ inline std::string toString(TeachingState t)
 
 enum class MotionStatus : uint8_t
 {
-    REACH_TARGET_POS_SUCCESSFULLY = 0x00,
-    REACH_TARGET_POS_FAILED = 0x01
+    REACH_TARGET_POS_SUCCESSFULLY = 0x00, ///< 最近一次运动成功到达目标。
+    REACH_TARGET_POS_FAILED = 0x01        ///< 最近一次运动未到达目标。
 };
+
+/// 返回运动状态的符号名称和总线取值。
 inline std::string toString(MotionStatus m)
 {
     switch (m)
@@ -191,25 +201,26 @@ inline std::string toString(MotionStatus m)
     }
 }
 
-} // namespace ArmMsgFeedbackStatusEnum
+} // ArmMsgFeedbackStatusEnum 命名空间
 
-/// Per-joint error-status bitfield carried inside the arm-status feedback (0x2A7). Each flag
-/// is set when the corresponding fault is currently active on that joint.
+/// 机械臂状态反馈（0x2A7）中携带的各关节错误状态位域。对应故障当前在该关节上激活时，
+/// 相应标志会置位。
 struct ArmErrStatus
 {
-    bool joint_1_angle_limit = false;
-    bool joint_2_angle_limit = false;
-    bool joint_3_angle_limit = false;
-    bool joint_4_angle_limit = false;
-    bool joint_5_angle_limit = false;
-    bool joint_6_angle_limit = false;
-    bool communication_status_joint_1 = false;
-    bool communication_status_joint_2 = false;
-    bool communication_status_joint_3 = false;
-    bool communication_status_joint_4 = false;
-    bool communication_status_joint_5 = false;
-    bool communication_status_joint_6 = false;
+    bool joint_1_angle_limit = false;              ///< 关节 1 超出角度限制。
+    bool joint_2_angle_limit = false;              ///< 关节 2 超出角度限制。
+    bool joint_3_angle_limit = false;              ///< 关节 3 超出角度限制。
+    bool joint_4_angle_limit = false;              ///< 关节 4 超出角度限制。
+    bool joint_5_angle_limit = false;              ///< 关节 5 超出角度限制。
+    bool joint_6_angle_limit = false;              ///< 关节 6 超出角度限制。
+    bool communication_status_joint_1 = false;     ///< 关节 1 通信故障。
+    bool communication_status_joint_2 = false;     ///< 关节 2 通信故障。
+    bool communication_status_joint_3 = false;     ///< 关节 3 通信故障。
+    bool communication_status_joint_4 = false;     ///< 关节 4 通信故障。
+    bool communication_status_joint_5 = false;     ///< 关节 5 通信故障。
+    bool communication_status_joint_6 = false;     ///< 关节 6 通信故障。
 
+    /// 将打包的 16 位机械臂错误字解码为各独立标志位。
     void parseFrom(uint16_t err_code)
     {
         communication_status_joint_1 = (err_code & (1 << 0));
@@ -225,6 +236,7 @@ struct ArmErrStatus
         joint_5_angle_limit = (err_code & (1 << 12));
         joint_6_angle_limit = (err_code & (1 << 13));
     }
+    /// 输出所有已解码的机械臂/关节错误标志，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -246,21 +258,23 @@ struct ArmErrStatus
 
 struct ArmMsgFeedbackStatus
 {
-    ArmMsgFeedbackStatusEnum::CtrlMode ctrl_mode{};
-    ArmMsgFeedbackStatusEnum::ArmStatus arm_status{};
-    ArmMsgFeedbackStatusEnum::ModeFeed mode_feed{};
-    ArmMsgFeedbackStatusEnum::TeachingState teach_status{};
-    ArmMsgFeedbackStatusEnum::MotionStatus motion_status{};
-    uint8_t trajectory_num = 0;
-    uint16_t err_code = 0;
-    ArmErrStatus err_status{};
+    ArmMsgFeedbackStatusEnum::CtrlMode ctrl_mode{};              ///< 当前顶层控制模式。
+    ArmMsgFeedbackStatusEnum::ArmStatus arm_status{};            ///< 机械臂综合状态/故障。
+    ArmMsgFeedbackStatusEnum::ModeFeed mode_feed{};              ///< 当前运动/插补模式。
+    ArmMsgFeedbackStatusEnum::TeachingState teach_status{};      ///< 示教/轨迹回放状态。
+    ArmMsgFeedbackStatusEnum::MotionStatus motion_status{};      ///< 最近一次运动结果。
+    uint8_t trajectory_num = 0;                                  ///< 当前离线轨迹索引。
+    uint16_t err_code = 0;                                       ///< 打包的机械臂错误字。
+    ArmErrStatus err_status{};                                   ///< 解码后的逐关节错误标志。
 
+    /// 保存打包错误字并刷新解码后的逐关节错误标志。
     void setErrCode(uint16_t value)
     {
         err_code = value;
         err_status.parseFrom(value);
     }
 
+    /// 输出完整的机械臂状态反馈，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
@@ -277,4 +291,4 @@ struct ArmMsgFeedbackStatus
     }
 };
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间

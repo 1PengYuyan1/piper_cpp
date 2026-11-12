@@ -9,8 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # piper_cpp is a plain CMake library with no ROS dependency; build it the way the
-  # README documents for non-ROS users.
+  # piper_cpp 是一个不依赖 ROS 的普通 CMake 库；按 README 中面向非 ROS 用户的方式构建。
   standalone:
     runs-on: ubuntu-24.04
     steps:
@@ -38,9 +37,9 @@ jobs:
           path: src/piper_cpp
           persist-credentials: false
       - name: Install dependencies
-        # piper_cpp has no package.xml, so rosdep neither sees its libsocketcan dependency nor
-        # recognises it as a source package when piper_cpp_ros depends on it.
-        # piper_description is an external runtime dependency not needed to build.
+        # piper_cpp 没有 package.xml，因此 rosdep 既无法识别其对 libsocketcan 的依赖，
+        # 也无法在 piper_cpp_ros 依赖它时识别它为源码包。
+        # piper_description 是外部运行时依赖，构建时不需要。
         run: |
           apt-get update
           apt-get install -y --no-install-recommends libsocketcan-dev libgtest-dev

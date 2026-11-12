@@ -14,6 +14,8 @@
   frame already exist. The macro takes no args.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- 向现有 Piper 机械臂描述中添加夹爪底座、主动手指（joint7）和仿形手指（joint8）。
+       包含本文件的 xacro 必须已定义 link6。 -->
   <xacro:macro name="piper_gripper">
     <link name="gripper_base">
       <inertial>
@@ -101,7 +103,7 @@
       </collision>
     </link>
 
-    <!-- joint8 mimics joint7 with multiplier=-1 so it mirrors the right finger. -->
+    <!-- joint8 以 multiplier=-1 模仿 joint7，从而与右侧夹爪指镜像运动。 -->
     <joint name="joint8" type="prismatic">
       <origin xyz="0 0 0.1358" rpy="1.5708 0 -3.1416"/>
       <parent link="gripper_base"/>

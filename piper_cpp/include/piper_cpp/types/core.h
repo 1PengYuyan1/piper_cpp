@@ -9,14 +9,14 @@
 namespace piper_cpp
 {
 
-/// Logical message-type tag carried in `PiperMessage::type`. Each value names a specific CAN
-/// frame in the Piper protocol; the parser fills it in on decode and the encoder reads it on
-/// transmit. See `msgTypeToCanId` / `canIdToMsgType` for the wire-id mapping.
+/// `PiperMessage::type` 中携带的逻辑消息类型标签。每个取值对应 Piper 协议中的一种 CAN 帧；
+/// 解析器在解码时填充该字段，编码器在发送时读取该字段。线上 ID 映射参见
+/// `msgTypeToCanId` / `canIdToMsgType`。
 enum class ArmMsgType : uint16_t
 {
     Unknown = 0x00,
 
-    // ---- Feedback (received from the arm) ----
+    // ---- 反馈（从机械臂接收） ----
     StatusFeedback,
     EndPoseFeedback1,
     EndPoseFeedback2,
@@ -38,7 +38,7 @@ enum class ArmMsgType : uint16_t
     LowSpdFeed5,
     LowSpdFeed6,
 
-    // ---- Transmit (sent to the arm) ----
+    // ---- 发送（发往机械臂） ----
     MotionCtrl1,
     MotionCtrl2,
     MotionCtrlCartesian1,
@@ -85,8 +85,8 @@ enum class ArmMsgType : uint16_t
     FirmwareRead
 };
 
-/// Wire-level CAN identifiers used by the Piper protocol. Each value is the actual numeric ID
-/// that appears on the bus; the corresponding logical type is in `ArmMsgType`.
+/// Piper 协议使用的线上 CAN 标识符。每个取值都是总线上实际出现的数字 ID；
+/// 对应的逻辑类型定义在 `ArmMsgType` 中。
 enum class CanIDPiper : uint16_t
 {
     ARM_STATUS_FEEDBACK = 0x2A1,
@@ -159,17 +159,17 @@ enum class CanIDPiper : uint16_t
     ARM_FIRMWARE_READ = 0x4AF
 };
 
-/// Map a wire CAN ID to the corresponding `ArmMsgType`. Throws if the ID is unknown.
+/// 将线上 CAN ID 映射为对应的 `ArmMsgType`。ID 未知时抛出异常。
 ArmMsgType canIdToMsgType(CanIDPiper can_id);
 
-/// Map an `ArmMsgType` back to the wire CAN ID it should be encoded onto. Throws if the type
-/// has no corresponding wire ID (e.g. `Unknown`).
+/// 将 `ArmMsgType` 映射回编码时应使用的线上 CAN ID。若该类型没有对应的线上 ID
+/// （例如 `Unknown`），则抛出异常。
 CanIDPiper msgTypeToCanId(ArmMsgType type);
 
-/// Pretty-print a CAN ID as its symbolic name, e.g. `"ARM_STATUS_FEEDBACK"`.
+/// 将 CAN ID 格式化为对应的符号名称，例如 `"ARM_STATUS_FEEDBACK"`。
 std::string toString(CanIDPiper id);
 
-/// Pretty-print an `ArmMsgType` as its symbolic name, e.g. `"StatusFeedback"`.
+/// 将 `ArmMsgType` 格式化为对应的符号名称，例如 `"StatusFeedback"`。
 std::string toString(ArmMsgType type);
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间

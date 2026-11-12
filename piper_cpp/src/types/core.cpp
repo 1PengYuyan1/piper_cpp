@@ -4,6 +4,7 @@
 namespace piper_cpp
 {
 
+/// 将逻辑消息类型映射为 v2 协议使用的总线 CAN 标识符。
 CanIDPiper msgTypeToCanId(ArmMsgType type)
 {
     switch (type)
@@ -134,6 +135,8 @@ CanIDPiper msgTypeToCanId(ArmMsgType type)
     throw std::invalid_argument("Unhandled ArmMsgType in msgTypeToCanId");
 }
 
+/// 将总线 CAN 标识符映射为对应的逻辑消息类型。
+/// @throws std::invalid_argument 标识符不属于该协议时抛出。
 ArmMsgType canIdToMsgType(CanIDPiper id)
 {
     switch (id)
@@ -262,6 +265,7 @@ ArmMsgType canIdToMsgType(CanIDPiper id)
     throw std::invalid_argument("Unhandled CanIDPiper in canIdToMsgType");
 }
 
+/// 返回逻辑消息类型的枚举名称；无法识别时返回 `"Unknown"`。
 std::string toString(ArmMsgType type)
 {
     switch (type)
@@ -335,6 +339,7 @@ std::string toString(ArmMsgType type)
     return "Unknown";
 }
 
+/// 返回总线 CAN 标识符的符号常量名称；无法识别时返回 `"Unknown"`。
 std::string toString(CanIDPiper id)
 {
     switch (id)
@@ -407,4 +412,4 @@ std::string toString(CanIDPiper id)
     return "Unknown";
 }
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间

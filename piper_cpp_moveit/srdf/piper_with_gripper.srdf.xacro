@@ -25,7 +25,7 @@
 
   <end_effector name="piper_gripper" parent_link="link6" group="gripper" parent_group="manipulator"/>
 
-  <!-- All arm joints zero. Matches the `piper_go_zero` / `setGripperZero` reference pose. -->
+  <!-- 所有机械臂关节均为零位，与 `piper_go_zero` / `setGripperZero` 的参考位姿一致。 -->
   <group_state name="home" group="manipulator">
     <joint name="joint1" value="0"/>
     <joint name="joint2" value="0"/>
@@ -35,7 +35,7 @@
     <joint name="joint6" value="0"/>
   </group_state>
 
-  <!-- A small pose that lifts the elbow up off the home pose, useful for safe motion start. -->
+  <!-- 一个让肘部从零位略微抬起的位姿，适合作为安全运动的起点。 -->
   <group_state name="ready" group="manipulator">
     <joint name="joint1" value="0"/>
     <joint name="joint2" value="0.5"/>
@@ -53,10 +53,10 @@
     <joint name="joint7" value="0"/>
   </group_state>
 
-  <!-- Anchor the arm base to the world frame so MoveIt has a fixed planning frame. -->
+  <!-- 将机械臂基座固定到 world 坐标系，使 MoveIt 拥有固定的规划坐标系。 -->
   <virtual_joint name="world_to_base" type="fixed" parent_frame="world" child_link="base_link"/>
 
-  <!-- Adjacent-link exclusions for the arm (planner deadlocks otherwise). -->
+  <!-- 机械臂相邻连杆的碰撞排除项（否则规划器会死锁）。 -->
   <disable_collisions link1="base_link" link2="link1" reason="Adjacent"/>
   <disable_collisions link1="link1" link2="link2" reason="Adjacent"/>
   <disable_collisions link1="link2" link2="link3" reason="Adjacent"/>
@@ -64,7 +64,7 @@
   <disable_collisions link1="link4" link2="link5" reason="Adjacent"/>
   <disable_collisions link1="link5" link2="link6" reason="Adjacent"/>
 
-  <!-- Gripper adjacencies. gripper_base attaches to link6; link7/link8 are the fingers. -->
+  <!-- 夹爪相邻部件：gripper_base 连接 link6；link7/link8 是夹爪指。 -->
   <disable_collisions link1="link6" link2="gripper_base" reason="Adjacent"/>
   <disable_collisions link1="gripper_base" link2="link7" reason="Adjacent"/>
   <disable_collisions link1="gripper_base" link2="link8" reason="Adjacent"/>

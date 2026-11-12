@@ -9,34 +9,36 @@
 #include <string>
 #include <thread>
 
-// Mirror of the official Python `piper_ctrl_joint.py` demo.
+// 对应官方 Python `piper_ctrl_joint.py` 演示。
 //
-// Workflow:
-//   1. Connect, start the read thread.
-//   2. Enable joint motors.
-//   3. Put the arm into CAN-command mode + MoveJ at the requested speed cap.
-//   4. Sweep all six joints between two poses (home and a small offset) on a fixed period,
-//      sending JointCtrl frames at 50 Hz.
+// 流程：
+//   1. 连接并启动接收线程。
+//   2. 使能关节电机。
+//   3. 将机械臂切换到 CAN 命令模式，并以指定速度上限使用 MoveJ。
+//   4. 按固定周期让六个关节在两个位姿（零位和一个小偏移位姿）之间往复，以 50 Hz 发送关节控制帧。
 //
-// The arm holds the last commanded position when the loop ends -- joints are NOT disabled on
-// exit (that would drop the arm). Catch SIGINT cleanly so we don't leave the firmware in the
-// middle of a partially-sent command frame.
+// 循环结束后机械臂会保持在最后下发的位姿，退出时不会失能关节（失能会导致机械臂下坠）。
+// 脚本会干净地捕获 SIGINT，避免固件停留在只收到半条命令帧的状态。
 //
-// Flags:
-//   --speed <0..100>  speed cap percentage (default 30)
-//   --offset-rad <r>  per-joint offset for the alternate pose (default 0.1 rad ~= 5.7 deg)
-//   --period-ms <N>   half-period of the sweep, ms (default 3000)
-//   --duration-s <N>  total run duration in seconds (default: forever)
+// 参数：
+//   --speed <0..100>  速度上限百分比（默认 30）
+//   --offset-rad <r>  备用位姿下各关节的偏移量（默认 0.1 rad，约 5.7 度）
+//   --period-ms <N>   往复半个周期的时长，单位 ms（默认 3000）
+//   --duration-s <N>  总运行时长，单位秒（默认永久运行）
 
 static std::atomic<bool> g_stop_requested{false};
+
+/// 记录 SIGINT/SIGTERM 信号，使控制循环能够干净地停止。
 static void on_signal(int) { g_stop_requested.store(true); }
 
+/// 将弧度转换为协议使用的 0.001° 单位。
 static int32_t radToMilliDeg(double rad)
 {
     constexpr double k = 1000.0 * 180.0 / M_PI;
     return static_cast<int32_t>(std::lround(rad * k));
 }
 
+/// 入口函数：使能机械臂，并驱动全部关节在两个位姿之间往复运动。
 int main(int argc, char* argv[])
 {
     int speed_pct = 30;
@@ -99,7 +101,7 @@ int main(int argc, char* argv[])
     );
     std::cout << "Motion mode: CanCmd / MoveJ / " << speed_pct << "%.\n";
 
-    // Two-pose sweep: home (all zeros) and a small offset on every joint.
+    // 两位姿往复：零位（全部为 0）以及每个关节都带有小偏移的位姿。
     const int32_t home_md = 0;
     const int32_t off_md = radToMilliDeg(offset_rad);
     std::cout << "Sweeping home <-> [" << offset_rad << " rad on each joint] (= " << off_md
@@ -123,8 +125,8 @@ int main(int argc, char* argv[])
         auto phase = ((now - t_start) / period) % 2;
         int32_t target = (phase == 0) ? home_md : off_md;
 
-        // Sign-flip joint 3 so the elbow goes the "natural" way; matches the Python demo's
-        // [0.2, 0.2, -0.2, 0.3, -0.2, 0.5] sign pattern in spirit.
+        // 反转关节 3 的符号，使肘部沿“自然”方向运动；与 Python 演示中
+        // [0.2, 0.2, -0.2, 0.3, -0.2, 0.5] 的符号模式保持一致。
         piper.controlJoints(target, target, -target, target, -target, target);
 
         auto js = piper.getArmJointStates();
@@ -138,8 +140,8 @@ int main(int argc, char* argv[])
         std::this_thread::sleep_for(loop_dt);
     }
 
-    // Don't disable the joints on exit -- that would drop the arm. The arm firmware will hold
-    // the last commanded pose against gravity. Just stop the command stream and disconnect.
+    // 退出时不要失能关节，否则机械臂会下坠。机械臂固件会抗重力保持最后下发的位姿；
+    // 这里只需停止命令流并断开连接。
     piper.disconnectPort(std::chrono::milliseconds{200});
     std::cout << "Done. Joints left enabled and holding pose.\n";
     return 0;

@@ -1,3 +1,5 @@
+# 真实硬件和模拟硬件变体共用的控制器管理器配置。
+# 200 Hz 更新频率与 ros2_control 调用 read()/write() 的周期一致。
 controller_manager:
   ros__parameters:
     update_rate: 200  # Hz
@@ -5,25 +7,25 @@ controller_manager:
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
-    # Forward command position controller -- streams whatever you publish on its
-    # `/commands` topic straight to the joints. Useful for direct teleop / scripts.
+    # 前向命令位置控制器，将 `/commands` 话题上发布的命令直接发送给关节，
+    # 适合直接遥操作或脚本控制。
     joint_position_controller:
       type: forward_command_controller/ForwardCommandController
 
-    # Trajectory controller -- accepts FollowJointTrajectory action goals (e.g. from
-    # MoveIt) and interpolates to them at the controller manager's update rate.
+    # 轨迹控制器，接受 FollowJointTrajectory 动作目标（例如来自 MoveIt），
+    # 并按照控制器管理器的更新频率进行插补。
     joint_trajectory_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
-    # Gripper trajectory controller. Defined here for both gripper and no-gripper bringups;
-    # only spawned when piper_control.launch.py is invoked with with_gripper:=true.
-    # Uses JTC (not gripper_action_controller) for parity with the official piper_ros
-    # MoveIt configuration.
+    # 夹爪轨迹控制器。无论是否启用夹爪，都在此定义；只有以 with_gripper:=true 调用
+    # piper_control.launch.py 时才会启动。使用 JTC（而非 gripper_action_controller），
+    # 以与官方 piper_ros 的 MoveIt 配置保持一致。
     gripper_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
 joint_position_controller:
   ros__parameters:
+    # 关节名称必须与 URDF 中 ros2_control 块的声明完全一致。
     joints:
       - joint1
       - joint2
@@ -35,6 +37,7 @@ joint_position_controller:
 
 joint_trajectory_controller:
   ros__parameters:
+    # 机械臂只接受位置命令；速度和力矩仅作为反馈。
     joints:
       - joint1
       - joint2
@@ -51,11 +54,13 @@ joint_trajectory_controller:
     allow_partial_joints_goal: false
     open_loop_control: false
     constraints:
+      # 停止后的关节漂移不得超过 0.01 rad/s，否则视为未到达目标。
       stopped_velocity_tolerance: 0.01
       goal_time: 0.0
 
 gripper_controller:
   ros__parameters:
+    # joint7 是主动夹爪指；joint8 通过 URDF mimic 关节跟随运动。
     joints:
       - joint7
     command_interfaces:

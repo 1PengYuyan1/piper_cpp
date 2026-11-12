@@ -1,28 +1,26 @@
 #include "piper_cpp/can_utils.h"
 #include <iostream>
 
-// CAN-bus utilities demo / multi-tool. Wraps the four helpers in `piper_cpp::can_utils`:
+// CAN 总线工具演示/多合一工具，封装 `piper_cpp::can_utils` 中的四个辅助函数：
 //
-//   --find                List all CAN-capable USB adapters detected on the host (vendor-id +
-//                         serial-number pairs). Useful for confirming the arm's adapter is
-//                         present before trying to bring it up.
+//   --find                列出主机上检测到的所有支持 CAN 的 USB 适配器（厂商 ID + 序列号对），
+//                         可在启动接口前确认机械臂使用的适配器是否已连接。
 //
-//   --active              List all CAN interfaces that are currently UP and ready to talk.
+//   --active              列出当前已启动（UP）且可通信的所有 CAN 接口。
 //
-//   --activate [timeout]  Bring up every detected CAN port at 1 Mbit/s. Optional integer
-//                         `timeout` argument is passed to the underlying helper (seconds) --
-//                         leave it off for the default. Equivalent to running `can_activate`.
+//   --activate [timeout]  以 1 Mbit/s 启动所有检测到的 CAN 端口。可选整数 `timeout` 参数会
+//                         传给底层辅助函数（单位秒），省略时使用默认值。等同于运行 `can_activate`。
 //
-//   --get-serial <iface>  Print the USB serial number of the adapter behind a given CAN
-//                         interface (e.g. `can0`). Useful for matching specific interfaces to
-//                         specific physical adapters in multi-arm setups.
+//   --get-serial <iface>  输出指定 CAN 接口（例如 `can0`）对应适配器的 USB 序列号，
+//                         便于在多机械臂环境中把接口与具体物理适配器对应起来。
 //
-// Usage examples:
+// 用法示例：
 //   can_utils_demo --find
 //   can_utils_demo --active
 //   can_utils_demo --activate
 //   can_utils_demo --activate 5
 //   can_utils_demo --get-serial can0
+/// 入口函数：分发并执行指定的 CAN 工具命令。
 int main(int argc, char* argv[])
 {
     if (argc < 2)

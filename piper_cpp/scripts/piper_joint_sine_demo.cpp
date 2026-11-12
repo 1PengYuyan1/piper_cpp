@@ -9,40 +9,40 @@
 #include <string>
 #include <thread>
 
-// Make sure the arm is roughly near zeros before starting the demo.
+// 开始演示前，请确保机械臂大致处于零位附近。
 //
-// Continuous real-time joint streaming demo. Drives all six joints with a small-amplitude
-// sinusoid and pushes a fresh `controlJoints()` setpoint at a high fixed rate (default 200 Hz)
-// -- the same shape of command stream you would emit for continuous real-time controller (e.g.
-// ros control or teleoperation input).
+// 连续实时关节流演示。使用小幅正弦波驱动六个关节，并以较高固定频率（默认 200 Hz）推送新的
+// `controlJoints()` 设定值，与连续实时控制器（例如 ros control 或遥操作输入）产生的命令流形式相同。
 //
-// The sine is anchored at the current pose: the starting pose is the trough (or peak) of the
-// wave, never the centre, so each joint only moves in the direction that is safe to traverse
-// from its present position. The per-joint sign pattern (`[+, +, -, +, -, +]`) matches the
-// two-pose `piper_joint_ctrl_demo`.
+// 正弦波以当前位姿为锚点：起始位姿是波谷（或波峰），而不是中心，因此每个关节只会从当前位置
+// 朝安全方向运动。各关节的符号模式（`[+, +, -, +, -, +]`）与两位姿演示
+// `piper_joint_ctrl_demo` 一致。
 //
-// Stays in standard PositionVelocity mode (no MIT). The arm's firmware-side position
-// controller tracks the streamed target; the only thing this script does differently from the
-// two-pose `piper_joint_ctrl_demo` is to send a smooth target every loop tick.
+// 保持标准 PositionVelocity 模式（不使用 MIT）。机械臂固件侧的位置控制器跟踪流式目标；
+// 本脚本与两位姿 `piper_joint_ctrl_demo` 的唯一区别是每个循环周期都发送平滑目标。
 //
-// SIGINT-safe: leaves the joints enabled holding their last commanded pose.
+// 可安全响应 SIGINT 退出：关节保持使能，并保持最后下发的位姿。
 //
-// Flags:
-//   --speed <0..100>     speed cap percentage forwarded to MoveJ (default 30)
-//   --rate-hz <N>        command stream rate in Hz (default 200)
-//   --amp-rad <R>        sinusoid amplitude per joint in radians (default 0.05 ~= 2.9 deg)
-//   --freq-hz <F>        sinusoid frequency in Hz (default 0.25 -> 4 s period)
-//   --duration-s <N>     total run duration (default: forever)
+// 参数：
+//   --speed <0..100>     传递给 MoveJ 的速度上限百分比（默认 30）
+//   --rate-hz <N>        命令流频率，单位 Hz（默认 200）
+//   --amp-rad <R>        各关节正弦振幅，单位弧度（默认 0.05，约 2.9 度）
+//   --freq-hz <F>        正弦频率，单位 Hz（默认 0.25，即周期 4 秒）
+//   --duration-s <N>     总运行时长（默认永久运行）
 
 static std::atomic<bool> g_stop_requested{false};
+
+/// 记录 SIGINT/SIGTERM 信号，使流式控制循环能够干净地停止。
 static void on_signal(int) { g_stop_requested.store(true); }
 
+/// 将弧度转换为协议使用的 0.001° 单位。
 static int32_t radToMilliDeg(double rad)
 {
     constexpr double k = 1000.0 * 180.0 / M_PI;
     return static_cast<int32_t>(std::lround(rad * k));
 }
 
+/// 入口函数：以固定频率持续发送平滑的正弦关节轨迹。
 int main(int argc, char* argv[])
 {
     int speed_pct = 30;
@@ -112,9 +112,8 @@ int main(int argc, char* argv[])
     );
     std::cout << "Motion mode: CanCmd / MoveJ / " << speed_pct << "%.\n";
 
-    // Drive all joints to zero before starting the sine cycle, so the wave is anchored at a
-    // known, predictable pose. Stream zero targets at 50 Hz for a few seconds, same pattern as
-    // `piper_go_zero`.
+    // 开始正弦循环前先将所有关节驱动到零位，使波形锚定在已知且可预测的位姿。
+    // 以 50 Hz 连续发送零目标数秒，与 `piper_go_zero` 的模式相同。
     {
         std::cout << "Driving all joints to zero before starting the cycle...\n";
         const auto zero_dt = std::chrono::milliseconds(20);
@@ -132,9 +131,8 @@ int main(int argc, char* argv[])
         }
     }
 
-    // Sample the live starting pose. This is what the sine wave is anchored to -- each joint
-    // will oscillate from this pose toward its safe direction and back, never crossing through
-    // the start pose into the opposite direction.
+    // 采样当前起始位姿，作为正弦波的锚点。每个关节都会从该位姿朝安全方向摆动再返回，
+    // 不会越过起始位姿进入相反方向。
     StateSnapshot<ArmMsgJointValues> js0 = piper.getArmJointStates();
     {
         auto wait_start = std::chrono::steady_clock::now();
@@ -159,7 +157,7 @@ int main(int argc, char* argv[])
         js0.value.joint_1, js0.value.joint_2, js0.value.joint_3,
         js0.value.joint_4, js0.value.joint_5, js0.value.joint_6,
     };
-    // Per-joint safe-direction signs, matching `piper_joint_ctrl_demo`.
+    // 各关节安全方向符号，与 `piper_joint_ctrl_demo` 一致。
     const int signs[6] = {+1, +1, -1, +1, -1, +1};
 
     std::cout << "Streaming sinusoidal joint targets at " << rate_hz << " Hz "
@@ -187,7 +185,7 @@ int main(int argc, char* argv[])
 
         const double t_s = std::chrono::duration<double>(now - t_start).count();
         const double w = 2.0 * M_PI * freq_hz;
-        // (1 - cos)/2 maps to [0, 1] starting at 0. Same fundamental frequency as sin().
+        // (1 - cos)/2 映射到 [0, 1]，并从 0 开始，其基频与 sin() 相同。
         const double half = 0.5 * (1.0 - std::cos(w * t_s));
         const int32_t excursion = static_cast<int32_t>(std::lround(amp_md * half));
 

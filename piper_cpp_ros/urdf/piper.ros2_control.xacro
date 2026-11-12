@@ -58,8 +58,10 @@
         </xacro:unless>
       </hardware>
 
-      <!-- initial_value on the position state lets mock_components start joints at a
-           known pose (otherwise NaN). The real PiperHardware ignores the param. -->
+      <!-- 位置状态上的 initial_value 可让 mock_components 从已知位姿启动关节（否则为 NaN）。
+           真实 PiperHardware 会忽略该参数。 -->
+      <!-- 展开单个机械臂关节共用的命令/状态接口块。
+           使用辅助宏可避免重复书写六个关节及其初始值。 -->
       <xacro:macro name="piper_joint" params="jname">
         <joint name="${jname}">
           <command_interface name="position"/>

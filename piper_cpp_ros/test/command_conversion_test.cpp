@@ -8,6 +8,8 @@
 using piper_cpp_ros::gripperCommandToMicrometres;
 using piper_cpp_ros::jointCommandToMillideg;
 
+// 无法在总线上表示的数值（NaN、无穷大、溢出或明显不合理的量级）必须被拒绝，
+// 而不能在转换时被截断或回绕。
 TEST(CommandConversion, RejectsValuesWithNoWireRepresentation)
 {
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -21,6 +23,7 @@ TEST(CommandConversion, RejectsValuesWithNoWireRepresentation)
     EXPECT_FALSE(gripperCommandToMicrometres(5.0)) << "five metres of jaw travel";
 }
 
+// 验证典型机械臂与夹爪命令的标称缩放系数和舍入结果。
 TEST(CommandConversion, ConvertsPlausibleCommands)
 {
     EXPECT_EQ(jointCommandToMillideg(0.0), 0);

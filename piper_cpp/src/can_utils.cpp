@@ -18,6 +18,7 @@
 namespace piper_cpp
 {
 
+/// 枚举 CAN 接口，并将每个接口名称与 ethtool 报告的 USB 总线信息配对。
 static std::vector<PortPair> getCanInterfacesInternal()
 {
     std::vector<PortPair> result;
@@ -51,6 +52,7 @@ static std::vector<PortPair> getCanInterfacesInternal()
     return result;
 }
 
+/// 当指定接口已设置 `IFF_UP` 标志时返回 true。
 bool interfaceIsUp(const std::string& name)
 {
     int sock = socket(AF_INET, SOCK_DGRAM, 0);
@@ -68,6 +70,7 @@ bool interfaceIsUp(const std::string& name)
     return is_up;
 }
 
+/// 通过 `SIOCSIFNAME` 重命名接口。调用前必须先停用该接口。
 static bool renameInterface(const std::string& old_name, const std::string& new_name)
 {
     int sock = socket(AF_INET, SOCK_DGRAM, 0);
@@ -82,8 +85,8 @@ static bool renameInterface(const std::string& old_name, const std::string& new_
     return ok;
 }
 
-// A parking name for an adapter awaiting its final name: short enough for IFNAMSIZ with any
-// prefix, not currently in use, and never one of the final names.
+/// 返回一个用于两阶段重命名的空闲临时接口名。
+/// 名称长度不超过 IFNAMSIZ，未被占用，且不与最终目标名称重复。
 static std::string freeTemporaryName(const std::vector<std::string>& targets)
 {
     for (int n = 0;; ++n)
@@ -94,8 +97,10 @@ static std::string freeTemporaryName(const std::vector<std::string>& targets)
     }
 }
 
+/// 发现可用的 CAN 接口及其 USB 总线地址。
 std::vector<PortPair> findPorts() { return getCanInterfacesInternal(); }
 
+/// 返回所有已发现且链路处于启用状态的 CAN 接口名称。
 std::vector<std::string> activePorts()
 {
     std::vector<std::string> up;
@@ -107,6 +112,7 @@ std::vector<std::string> activePorts()
     return up;
 }
 
+/// 依次停止、可选重命名、配置比特率并启用每个 CAN 接口。
 void activate(const std::vector<PortPair>& ports, const std::string& prefix, int bitrate, std::optional<int> timeout)
 {
     auto list = ports.empty() ? findPorts() : ports;
@@ -126,10 +132,9 @@ void activate(const std::vector<PortPair>& ports, const std::string& prefix, int
     }
     std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.second < b.second; });
 
-    // The kernel only renames an interface that is down, and the requested names may already
-    // be taken by the wrong adapters (two adapters swapping names), so: stop everything, park
-    // each adapter that needs renaming under a temporary name, then give out the final names
-    // and bring the interfaces up.
+    // 内核只会重命名处于关闭状态的接口，而且目标名称可能已被错误的适配器占用（例如两个适配器
+    // 互换名称）。因此先停止所有相关接口，把需要改名的适配器临时挂到临时名称下，再分配最终名称
+    // 并启动接口。
     std::vector<std::string> targets;
     for (size_t i = 0; i < list.size(); ++i)
         targets.push_back(prefix + std::to_string(i));
@@ -168,6 +173,7 @@ void activate(const std::vector<PortPair>& ports, const std::string& prefix, int
     }
 }
 
+/// 读取 CAN 适配器 bus-info 路径对应的 USB 序列号。
 std::optional<std::string> getCanAdapterSerial(const std::string& port)
 {
     std::array<char, 128> buf;
@@ -195,6 +201,7 @@ std::optional<std::string> getCanAdapterSerial(const std::string& port)
     return std::nullopt;
 }
 
+/// 从 `ip -details link show <interface>` 的输出中解析已配置比特率。
 std::optional<int> getInterfaceBitrate(const std::string& interface)
 {
     try
@@ -231,4 +238,4 @@ std::optional<int> getInterfaceBitrate(const std::string& interface)
     return std::nullopt;
 }
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间

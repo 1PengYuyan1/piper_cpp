@@ -8,34 +8,35 @@
 #include <string>
 #include <thread>
 
-// SIGINT/SIGTERM-safe stop flag. The gripper firmware may lock itself into a fault state if its
-// command stream is cut while it's actively driving, requiring a power-cycle to recover, so we want to shut down
-// cleanly on Ctrl+C by sending an explicit disable command before exiting.
+// 用于安全响应 SIGINT/SIGTERM 的停止标志。如果夹爪在主动驱动时命令流被直接切断，其固件可能
+// 进入锁存故障状态并需要重新上电才能恢复，因此应在 Ctrl+C 后发送显式失能命令，再干净退出。
 static std::atomic<bool> g_stop_requested{false};
+
+/// 记录 SIGINT/SIGTERM 信号，以便执行显式的夹爪失能流程。
 static void on_signal(int) { g_stop_requested.store(true); }
 
-// Mirror of the official Python `piper_ctrl_gripper.py` demo.
+// 对应官方 Python `piper_ctrl_gripper.py` 演示。
 //
-// Workflow:
-//   1. Connect, start read thread.
-//   2. Enable joint motors (does NOT enable the gripper position loop).
-//   3. Optionally one-shot set-zero -- required at least once per power-up before the
-//      gripper firmware will act on position commands. Skip with --no-zero if already done.
-//      Close the jaws by hand before running unless you have a different reference in mind.
-//   4. Sweep between fully-closed (0 mm) and `--max-mm` (default 50 mm) on a fixed period,
-//      sending `controlGripper(target, effort, Enable)` on every loop iteration.
+// 流程：
+//   1. 连接并启动接收线程。
+//   2. 使能关节电机（不会使能夹爪位置控制环）。
+//   3. 可选地执行一次性置零。每次上电后至少需要执行一次，夹爪固件才会响应位置命令。
+//      若已完成置零，可使用 --no-zero 跳过。除非有特殊零点参考，运行前请先手动闭合夹爪。
+//   4. 按固定周期在完全闭合（0 mm）与 `--max-mm`（默认 50 mm）之间往复，每个循环周期都发送
+//      `controlGripper(target, effort, Enable)`。
 //
-// Flags:
-//   --no-zero        skip the set-zero step (if the gripper is already homed)
-//   --max-mm <N>     half-amplitude of the sweep in mm (default 50)
-//   --period-ms <N>  half-period of the sweep in ms (default 1500)
-//   --duration-s <N> total run duration in seconds (default: run forever)
+// 参数：
+//   --no-zero        跳过置零步骤（夹爪已完成回零时使用）
+//   --max-mm <N>     往复行程的半幅值，单位 mm（默认 50）
+//   --period-ms <N>  往复半个周期的时长，单位 ms（默认 1500）
+//   --duration-s <N> 总运行时长，单位秒（默认永久运行）
+/// 入口函数：可选地将夹爪回零，然后往复改变夹爪开口。
 int main(int argc, char *argv[])
 {
     bool do_zero = true;
     int32_t max_mm = 50;
     int period_ms = 1500;
-    int duration_s = 0; // 0 = forever
+    int duration_s = 0; // 0 表示永久运行。
 
     for (int i = 1; i < argc; ++i)
     {
@@ -79,8 +80,8 @@ int main(int argc, char *argv[])
     if (do_zero)
     {
         std::cout << "Set-zero. Make sure jaws are closed (or at the desired zero reference)...\n";
-        // Mirror the official `piper_set_gripper_zero.py` timing exactly: send a plain Disable,
-        // wait 1.5 s for the gripper to settle, then send the SetZero one-shot.
+        // 严格对应官方 `piper_set_gripper_zero.py` 的时序：先发送普通 Disable，等待 1.5 秒
+        // 让夹爪稳定，再发送一次性 SetZero 命令。
         piper.controlGripper(0, 1000, GripperStatusCode::Disable);
         std::this_thread::sleep_for(std::chrono::milliseconds(1500));
         piper.setGripperZero();
@@ -88,16 +89,15 @@ int main(int argc, char *argv[])
         std::cout << "Zero set.\n";
     }
 
-    // Put the arm into CAN-command mode with joint-space movement. Without this, the firmware
-    // silently ignores joint and gripper position commands even when motors are enabled.
-    // The setting persists until power-cycle.
+    // 将机械臂切换到 CAN 命令模式和关节空间运动模式。否则即使电机已使能，固件也会静默忽略
+    // 关节及夹爪位置命令。该设置会保持到重新上电。
     piper.sendMotionCtrl2(CtrlMode::CanCmd, MoveMode::MoveJ, /*speed%=*/30, MitMode::PositionVelocity);
     std::cout << "Motion mode configured: CanCmd / MoveJ / 30%.\n";
 
-    const int32_t max_micrometers = max_mm * 1000; // 0.001 mm units
+    const int32_t max_micrometers = max_mm * 1000; // 单位 0.001 mm。
     const auto t_start = std::chrono::steady_clock::now();
     const auto period = std::chrono::milliseconds(period_ms);
-    const auto loop_dt = std::chrono::milliseconds(20); // 50 Hz control loop
+    const auto loop_dt = std::chrono::milliseconds(20); // 50 Hz 控制循环。
 
     std::cout << "Sweeping 0 -> " << max_mm << " mm with period " << period_ms << " ms (each direction).\n";
     while (true)

@@ -1,9 +1,10 @@
 find_package(GTest REQUIRED)
 include(GoogleTest)
 
-# A regression in the shutdown path shows up as a hang, so bound every test. GTest::Main is
-# the target FindGTest provides on every CMake version this project supports; the newer
-# gtest_main target only appeared in 3.20.
+# 关闭流程若出现回归，会表现为测试挂起，因此为每个测试设置超时上限。GTest::Main 是
+# 本项目支持的每个 CMake 版本中 FindGTest 提供的目标；较新的 gtest_main 目标到 3.20 才出现。
+#
+# 辅助函数：注册一个测试可执行文件，链接 SDK，并自动发现其中的 GTest 用例。
 function(add_piper_test name)
     add_executable(${name} ${name}.cpp)
     target_link_libraries(${name} PRIVATE piper_cpp GTest::Main)

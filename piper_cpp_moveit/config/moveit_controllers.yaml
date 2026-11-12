@@ -1,17 +1,17 @@
+# 将 MoveIt 轨迹转发给 piper_control.launch.py 启动的 ros2_control 控制器。
 moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
 
 moveit_simple_controller_manager:
-  # Both controllers are listed unconditionally. moveit_simple_controller_manager creates
-  # action handles lazily, so listing gripper_controller when it isn't actually spawned
-  # (with_gripper:=false) just leaves an idle action client -- arm-only trajectories never
-  # exercise it. The dispatch logic picks the right controller based on which joints the
-  # planned trajectory touches.
+  # 两个控制器都无条件列出。moveit_simple_controller_manager 会延迟创建 action 句柄，
+  # 因此当 gripper_controller 实际未启动时（with_gripper:=false），列出它只会留下一个空闲的
+  # action 客户端——仅涉及机械臂的轨迹不会使用它。分发逻辑会根据规划轨迹涉及的关节选择正确控制器。
   controller_names:
     - joint_trajectory_controller
     - gripper_controller
 
   joint_trajectory_controller:
     type: FollowJointTrajectory
+    # action 命名空间必须与 joint_trajectory_controller 的默认值一致。
     action_ns: follow_joint_trajectory
     default: true
     joints:
@@ -30,6 +30,7 @@ moveit_simple_controller_manager:
       - joint7
 
 trajectory_execution:
+  # 允许执行时长延长 50%，并容忍适度的起始状态偏差。
   allowed_execution_duration_scaling: 1.5
   allowed_goal_duration_margin: 0.5
   allowed_start_tolerance: 0.05

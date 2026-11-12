@@ -2,18 +2,18 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="piper">
 
   <!--
-    Defines:
-      - the `manipulator` planning group (kinematic chain base_link -> link6),
-      - named group states (`home`, `ready`),
-      - virtual joint anchoring the arm to `world`,
-      - adjacent-link self-collision exclusions.
+    定义以下内容：
+      - `manipulator` 规划组（运动链 base_link -> link6），
+      - 命名组状态（`home`、`ready`），
+      - 将机械臂固定到 `world` 的虚拟关节，
+      - 相邻连杆之间的自碰撞排除项。
   -->
 
   <group name="manipulator">
     <chain base_link="base_link" tip_link="link6"/>
   </group>
 
-  <!-- All joints zero. Matches the `piper_go_zero` / `setGripperZero` reference pose. -->
+  <!-- 所有关节均为零位，与 `piper_go_zero` / `setGripperZero` 的参考位姿一致。 -->
   <group_state name="home" group="manipulator">
     <joint name="joint1" value="0"/>
     <joint name="joint2" value="0"/>
@@ -23,7 +23,7 @@
     <joint name="joint6" value="0"/>
   </group_state>
 
-  <!-- A small pose that lifts the elbow up off the home pose, useful for safe motion start. -->
+  <!-- 一个让肘部从零位略微抬起的位姿，适合作为安全运动的起点。 -->
   <group_state name="ready" group="manipulator">
     <joint name="joint1" value="0"/>
     <joint name="joint2" value="0.5"/>
@@ -33,11 +33,11 @@
     <joint name="joint6" value="0"/>
   </group_state>
 
-  <!-- Anchor the arm base to the world frame so MoveIt has a fixed planning frame. -->
+  <!-- 将机械臂基座固定到 world 坐标系，使 MoveIt 拥有固定的规划坐标系。 -->
   <virtual_joint name="world_to_base" type="fixed" parent_frame="world" child_link="base_link"/>
 
-  <!-- Disable collision checking between adjacent links. Adjacent meshes always overlap
-       slightly at the joint, so leaving them enabled would deadlock the planner. -->
+  <!-- 关闭相邻连杆之间的碰撞检测。相邻网格在关节处总会轻微重叠，
+       若保持开启会导致规划器死锁。 -->
   <disable_collisions link1="base_link" link2="link1" reason="Adjacent"/>
   <disable_collisions link1="link1" link2="link2" reason="Adjacent"/>
   <disable_collisions link1="link2" link2="link3" reason="Adjacent"/>

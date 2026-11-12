@@ -6,28 +6,28 @@
 #include <iostream>
 #include <thread>
 
-// Low-level parser smoke test. Bypasses `PiperInterfaceV2` and exercises `PiperParserV2`
-// directly: reads raw CAN frames from `can0` via `StdCanInterface` and pretty-prints the
-// decoded message type and payload for every frame.
+// 底层解析器冒烟测试。绕过 `PiperInterfaceV2`，直接测试 `PiperParserV2`：通过
+// `StdCanInterface` 从 `can0` 读取原始 CAN 帧，并格式化输出每帧解码后的消息类型和载荷。
 //
-// Use this when debugging a parsing-side problem (mismatched ID, wrong byte layout, etc.)
-// rather than for normal control. For full state caching + getters, use
-// `piper_interface_v2_read_test`.
+// 适用于调试解析侧问题（ID 不匹配、字节布局错误等），不用于正常控制。
+// 如需完整状态缓存和读取接口，请使用 `piper_interface_v2_read_test`。
 //
-// Usage:
+// 用法：
 //   piper_parser_v2_read_test
 //
-// Ctrl+C exits cleanly. No flags. The arm must be on `can0` and the bus already up.
+// 可按 Ctrl+C 干净退出。无需参数。机械臂必须位于 `can0`，且总线已启动。
 
 using namespace piper_cpp;
 
-bool stop = false;
+bool stop = false; ///< 由信号处理函数置位，用于结束接收循环。
 
+/// 请求干净地退出阻塞接收循环。
 void signalHandler(int) { stop = true; }
 
+/// 入口函数：解码并以易读格式打印 `can0` 上收到的所有受支持 CAN 帧。
 int main(int argc, char* argv[])
 {
-    std::signal(SIGINT, signalHandler); // Handle Ctrl+C
+    std::signal(SIGINT, signalHandler); // 处理 Ctrl+C。
 
     std::cout << "Initializing CAN interface..." << std::endl;
 
@@ -70,7 +70,7 @@ int main(int argc, char* argv[])
                     std::cerr << "[Callback] Failed to decode CAN frame with ID=0x" << std::hex << frame.can_id
                               << std::dec << " at timestamp " << timestamp << "s" << std::endl;
                 }
-                /// Uncomment to see default behavior to compare
+                /// 取消注释可查看默认行为以便对比。
                 // std::cout << "--- default ---" << std::endl;
                 // std::cout << "[Callback] Received CAN frame:" << " ID=0x" << std::hex << frame.can_id
                 //           << " DLC=" << std::dec << (int)frame.can_dlc << " Data=";

@@ -18,12 +18,21 @@ from moveit_configs_utils import MoveItConfigsBuilder
 
 
 def _build_actions(context, *args, **kwargs):
+    """为已在运行的 ros2_control 栈构建 move_group 和 RViz 动作。
+
+    参数:
+        context: 用于解析 ``LaunchConfiguration`` 值的 launch 上下文。
+
+    返回:
+        包含 move_group 和 RViz 节点的列表。
+    """
     use_real_hardware = LaunchConfiguration("use_real_hardware").perform(context)
     with_gripper = LaunchConfiguration("with_gripper").perform(context).lower() in (
         "true",
         "1",
     )
 
+    # 解析包共享目录路径，不假设固定的安装前缀。
     moveit_share = get_package_share_directory("piper_cpp_moveit")
     piper_ros_share = get_package_share_directory("piper_cpp_ros")
 
@@ -32,6 +41,7 @@ def _build_actions(context, *args, **kwargs):
         moveit_share, "config", "moveit_controllers.yaml"
     )
 
+    # URDF/SRDF 必须与 piper_cpp_ros 当前控制的模型一致。
     if with_gripper:
         urdf_xacro = os.path.join(
             piper_ros_share, "urdf", "piper_with_gripper_with_ros2_control.urdf.xacro"
@@ -43,6 +53,8 @@ def _build_actions(context, *args, **kwargs):
         )
         srdf_xacro = os.path.join(moveit_share, "srdf", "piper.srdf.xacro")
 
+    # 构建 move_group 从 MoveIt 配置包中读取的规划/配置字典，
+    # 仅包含此 MoveIt-only launch 所需参数。
     moveit_config = (
         MoveItConfigsBuilder("piper", package_name="piper_cpp_moveit")
         .robot_description(
@@ -58,6 +70,7 @@ def _build_actions(context, *args, **kwargs):
         .to_moveit_configs()
     )
 
+    # move_group 提供规划服务并负责轨迹执行。
     move_group_node = Node(
         package="moveit_ros_move_group",
         executable="move_group",
@@ -65,6 +78,7 @@ def _build_actions(context, *args, **kwargs):
         parameters=[moveit_config.to_dict()],
     )
 
+    # RViz 加载随包安装的 MoveIt 显示配置，并使用相同的机器人/规划参数。
     rviz_config = os.path.join(moveit_share, "rviz", "piper_moveit.rviz")
     rviz_node = Node(
         package="rviz2",
@@ -85,6 +99,7 @@ def _build_actions(context, *args, **kwargs):
 
 
 def generate_launch_description():
+    """声明用于控制 move_group 加载哪个模型的 launch 参数。"""
     return LaunchDescription(
         [
             DeclareLaunchArgument(

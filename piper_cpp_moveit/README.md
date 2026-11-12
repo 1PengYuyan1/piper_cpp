@@ -53,13 +53,13 @@ sudo ip link set can0 up type can bitrate 1000000
 ### All-in-one
 
 ```bash
-# Arm only, real hardware (default).
+# 仅机械臂，真实硬件（默认）。
 ros2 launch piper_cpp_moveit piper_moveit.launch.py
 
-# Arm + gripper, real hardware.
+# 机械臂 + 夹爪，真实硬件。
 ros2 launch piper_cpp_moveit piper_moveit.launch.py with_gripper:=true
 
-# Arm + gripper, mock hardware (no CAN required, useful for sim-based development).
+# 机械臂 + 夹爪，模拟硬件（无需 CAN，适合基于仿真的开发）。
 ros2 launch piper_cpp_moveit piper_moveit.launch.py with_gripper:=true use_real_hardware:=false
 ```
 
@@ -70,10 +70,10 @@ move_group, and RViz with the MoveIt panel pre-loaded.
 ### Hardware in one terminal, MoveIt in another
 
 ```bash
-# terminal A
+# 终端 A
 ros2 launch piper_cpp_ros piper_control.launch.py with_gripper:=true
 
-# terminal B (after the controllers are up)
+# 终端 B（控制器启动后）
 ros2 launch piper_cpp_moveit move_group.launch.py with_gripper:=true
 ```
 

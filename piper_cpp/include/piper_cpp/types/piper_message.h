@@ -23,12 +23,12 @@ struct PiperMessage
     static constexpr size_t raw_data_len = 8;
     static constexpr size_t num_joints = 6;
 
-    uint16_t can_id = 0;                    ///< Wire CAN ID associated with this message.
-    uint8_t raw_data[raw_data_len] = {0};   ///< Raw payload bytes from the source CAN frame.
-    ArmMsgType type = ArmMsgType::Unknown;  ///< Logical message type; selects which payload union member is valid.
-    double timestamp = 0.0;                 ///< Reception timestamp (Unix epoch, seconds).
+    uint16_t can_id = 0;                    ///< 与该消息关联的线上 CAN ID。
+    uint8_t raw_data[raw_data_len] = {0};   ///< 源 CAN 帧的原始载荷字节。
+    ArmMsgType type = ArmMsgType::Unknown;  ///< 逻辑消息类型，用于确定当前有效的载荷成员。
+    double timestamp = 0.0;                 ///< 接收时间戳（Unix 纪元时间，单位秒）。
 
-    // ---- Feedback payload slots (one of these is valid per `type`) ----
+    // ---- 反馈载荷槽位（每个 `type` 对应其中一个有效成员） ----
     ArmMsgFeedbackStatus arm_status_msgs;
     ArmMsgEndPose arm_end_pose;
     ArmMsgJointValues arm_joint_feedback;
@@ -42,14 +42,14 @@ struct PiperMessage
     ArmMsgFeedbackAllCurrentMotorMaxAccLimit all_motor_max_acc_limit;
     ArmMsgCrashProtectionRatingConfig arm_crash_protection_rating_feedback;
 
-    /// High-speed feedback for each of the six joints, indexed 0..5.
+    /// 六个关节各自的高速反馈，索引 0..5。
     std::array<ArmMsgFeedbackHighSpd, num_joints> high_spd_feedbacks;
-    /// Low-speed feedback for each of the six joints, indexed 0..5.
+    /// 六个关节各自的低速反馈，索引 0..5。
     std::array<ArmMsgFeedbackLowSpd, num_joints> low_spd_feedbacks;
-    /// Per-joint velocity/acceleration feedback (for the joint_vel_acc message type), indexed 0..5.
+    /// 各关节速度/加速度反馈（对应 joint_vel_acc 消息类型），索引 0..5。
     std::array<ArmMsgFeedbackJointVelAcc, num_joints> joint_vel_accs;
 
-    // ---- Transmit payload slots (one of these is populated when `type` is a tx type) ----
+    // ---- 发送载荷槽位（`type` 为发送类型时，其中一个成员会被填充） ----
     ArmMsgMotionCtrl_1 arm_motion_ctrl_1;
     ArmMsgMotionCtrl_2 arm_motion_ctrl_2;
     ArmMsgEndPose arm_motion_ctrl_cartesian;
@@ -68,14 +68,15 @@ struct PiperMessage
     ArmMsgCrashProtectionRatingConfig arm_crash_protection_rating_config;
     ArmMsgGripperTeachingPendantParam arm_gripper_teaching_param_config;
 
-    std::vector<uint8_t> firmware_data; // for firmware binary
+    std::vector<uint8_t> firmware_data; // 固件二进制数据。
 
+    /// 输出由 `type` 指定的当前有效载荷，便于日志和调试。
     std::string toString() const
     {
         std::ostringstream oss;
-        oss << "Type: " << static_cast<int>(type) << "\n"; // fallback for enum value if no string conversion
+        oss << "Type: " << static_cast<int>(type) << "\n"; // 无法转换为字符串时，回退为枚举数值。
 
-        // Feedback messages (type-dependent)
+        // 反馈消息（取决于 type）
         switch (type)
         {
         case ArmMsgType::StatusFeedback:
@@ -95,7 +96,7 @@ struct PiperMessage
             oss << "End Pose Feed: " << arm_end_pose.toString() << "\n";
             break;
 
-        // Per-joint High Spd Feedback
+        // 各关节高速反馈
         case ArmMsgType::HighSpdFeed1:
         case ArmMsgType::HighSpdFeed2:
         case ArmMsgType::HighSpdFeed3:
@@ -107,7 +108,7 @@ struct PiperMessage
             oss << "High Spd Feedback [" << idx + 1 << "]: " << high_spd_feedbacks[idx].toString() << "\n";
             break;
         }
-        // Per-joint Low Spd Feedback
+        // 各关节低速反馈
         case ArmMsgType::LowSpdFeed1:
         case ArmMsgType::LowSpdFeed2:
         case ArmMsgType::LowSpdFeed3:
@@ -127,10 +128,11 @@ struct PiperMessage
     }
 };
 
+/// 根据最近收到的反馈帧汇总得到的健康状态信息。
 struct PiperHealth
 {
-    ArmMsgType last_msg_type = ArmMsgType::Unknown;
-    ArmMsgFeedbackStatus arm_status;
+    ArmMsgType last_msg_type = ArmMsgType::Unknown; ///< 最近一次成功解码的消息类型。
+    ArmMsgFeedbackStatus arm_status;                ///< 最近一次机械臂状态反馈数据。
 };
 
-} // namespace piper_cpp
+} // piper_cpp 命名空间

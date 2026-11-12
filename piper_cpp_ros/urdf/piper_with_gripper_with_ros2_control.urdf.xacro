@@ -1,34 +1,30 @@
 <?xml version="1.0"?>
 <!--
-  Top-level xacro for the Piper arm + parallel-jaw gripper. Composes the no-gripper arm
-  description with this package's vendored gripper snippet (piper_gripper.urdf.xacro)
-  and adds the ros2_control block configured with with_gripper:=true.
+  Piper 机械臂 + 平行夹爪的顶层 xacro。将无夹爪机械臂描述与本包内置的夹爪片段
+  （piper_gripper.urdf.xacro）组合，并添加以 with_gripper:=true 配置的 ros2_control 块。
 
-  Why not include piper_description.xacro directly?
-    - That xacro pulls in a Gazebo plugin block that references $(find piper_gazebo),
-      and piper_gazebo isn't a dependency of this stack.
-    - Even the static piper_description.urdf would work geometrically, but it ships
-      joint8 as an independent prismatic joint with no mimic. Without a mimic, RSP /
-      MoveIt have no way to derive joint8's pose (the SDK only drives joint7), and
-      MoveIt's planning_scene_monitor warns "Missing joint8" until a state arrives.
-    - Vendoring just the gripper section in piper_gripper.urdf.xacro lets us bake the
-      mimic in once, here, with no launch-time URDF post-processing. Mesh references
-      still point at piper_description's mesh package.
+  为什么不直接包含 piper_description.xacro？
+    - 该 xacro 会引入一个引用 $(find piper_gazebo) 的 Gazebo 插件块，而本技术栈并不依赖
+      piper_gazebo。
+    - 静态 piper_description.urdf 在几何上也可用，但其中 joint8 是独立的移动关节，没有 mimic。
+      没有 mimic 时，RSP/MoveIt 无法推导 joint8 的位姿（SDK 只驱动 joint7），且 MoveIt 的
+      planning_scene_monitor 会在收到状态前持续警告 "Missing joint8"。
+    - 仅在 piper_gripper.urdf.xacro 中内置夹爪部分，可以一次性在文件中写入 mimic 关系，
+      无需在 launch 阶段对 URDF 做后处理。网格引用仍指向 piper_description 的网格包。
 
-  Companion to `piper_with_ros2_control.urdf.xacro` (no gripper). Use that one if your
-  arm has no gripper attached.
+  这是 `piper_with_ros2_control.urdf.xacro`（无夹爪）的配套文件。机械臂未安装夹爪时请使用后者。
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="piper">
 
-  <!-- Arm (joints 1-6, base_link..link6) from piper_description. Same include as
-       piper_with_ros2_control.urdf.xacro uses for the no-gripper case. -->
+  <!-- 来自 piper_description 的机械臂部分（关节 1-6，base_link..link6）。
+       与无夹爪场景下 piper_with_ros2_control.urdf.xacro 使用的包含方式相同。 -->
   <xacro:include filename="$(find piper_description)/urdf/piper_no_gripper_description.xacro"/>
 
-  <!-- Gripper geometry + joints (joint7 driven, joint8 mimics joint7). -->
+  <!-- 夹爪几何与关节（joint7 为主动关节，joint8 模仿 joint7）。 -->
   <xacro:include filename="$(find piper_cpp_ros)/urdf/piper_gripper.urdf.xacro"/>
   <xacro:piper_gripper/>
 
-  <!-- ros2_control hardware interface block. -->
+  <!-- ros2_control 硬件接口块。 -->
   <xacro:include filename="$(find piper_cpp_ros)/urdf/piper.ros2_control.xacro"/>
 
   <xacro:arg name="use_real_hardware" default="true"/>

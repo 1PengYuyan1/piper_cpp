@@ -8,8 +8,6 @@ Panels:
     Name: Views
   - Class: rviz_common/Time
     Name: Time
-  - Class: moveit_rviz_plugin/MotionPlanning
-    Name: MotionPlanning
 
 Visualization Manager:
   Class: ""

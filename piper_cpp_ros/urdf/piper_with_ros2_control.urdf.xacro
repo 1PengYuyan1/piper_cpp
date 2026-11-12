@@ -1,17 +1,17 @@
 <?xml version="1.0"?>
 <!--
-  Top-level xacro that wraps the existing piper_description URDF and adds the ros2_control
-  block from `piper.ros2_control.xacro`.
+  顶层 xacro，用于包装现有的 piper_description URDF，并添加 `piper.ros2_control.xacro`
+  中的 ros2_control 块。
 
-  If you maintain your own piper xacro, copy this pattern: include the description, include
-  this package's ros2_control snippet, and call <xacro:piper_ros2_control/>.
+  如果维护自己的 Piper xacro，可参考此模式：包含机械臂描述，包含本包的 ros2_control 片段，
+  然后调用 <xacro:piper_ros2_control/>。
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="piper">
 
-  <!-- Description geometry/links/joints from the upstream piper_description package. -->
+  <!-- 来自上游 piper_description 包的几何、连杆和关节描述。 -->
   <xacro:include filename="$(find piper_description)/urdf/piper_no_gripper_description.xacro"/>
 
-  <!-- ros2_control hardware interface block. -->
+  <!-- ros2_control 硬件接口块。 -->
   <xacro:include filename="$(find piper_cpp_ros)/urdf/piper.ros2_control.xacro"/>
 
   <xacro:arg name="use_real_hardware" default="true"/>

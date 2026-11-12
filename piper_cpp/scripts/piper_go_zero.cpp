@@ -7,18 +7,21 @@
 #include <string>
 #include <thread>
 
-// Mirror of `piper_ctrl_go_zero.py`: drives all six joints to zero (and the gripper to closed)
-// using MoveJ. Sends targets in a loop until stopped (Ctrl-C) or for a fixed duration.
+// 对应 `piper_ctrl_go_zero.py`：使用 MoveJ 将六个关节驱动到零位，并将夹爪驱动到闭合位置。
+// 在循环中持续发送目标，直到被停止（Ctrl-C）或达到指定运行时长。
 //
-// SIGINT-safe shutdown: stops the command stream and disconnects without disabling joints.
+// 可安全响应 SIGINT 退出：停止命令流并断开连接，但不使能/失能关节。
 //
-// Flags:
-//   --speed <0..100>   speed cap percentage (default 30)
-//   --duration-s <N>   total run duration in seconds (default 10; pass 0 to run forever)
+// 参数：
+//   --speed <0..100>   速度上限百分比（默认 30）
+//   --duration-s <N>   总运行时长，单位秒（默认 10；传 0 表示永久运行）
 
 static std::atomic<bool> g_stop_requested{false};
+
+/// 记录 SIGINT/SIGTERM 信号，使命令流能够干净地停止。
 static void on_signal(int) { g_stop_requested.store(true); }
 
+/// 入口函数：驱动全部关节和夹爪返回零位。
 int main(int argc, char* argv[])
 {
     int speed_pct = 30;
@@ -95,8 +98,8 @@ int main(int argc, char* argv[])
     }
     std::cout << "\n";
 
-    // Send a few Disable frames to the gripper before disconnecting (mirror of the gripper-sweep
-    // shutdown pattern -- prevents the gripper firmware from latching a fault).
+    // 断开连接前向夹爪发送若干 Disable 帧（与夹爪往复演示的退出流程一致，
+    // 可避免夹爪固件锁存故障）。
     for (int i = 0; i < 5; ++i)
     {
         piper.controlGripper(0, 0, GripperStatusCode::Disable);

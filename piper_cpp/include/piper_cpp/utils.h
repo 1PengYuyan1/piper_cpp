@@ -7,17 +7,17 @@
 namespace piper_utils
 {
 
-using Mat4 = std::array<double, 16>;
-using JointVec = std::array<double, 6>;
+using Mat4 = std::array<double, 16>; ///< 行优先存储的 4x4 矩阵，共 16 个元素。
+using JointVec = std::array<double, 6>; ///< 六关节向量。
 
 static constexpr double PI = 3.14159265358979323846;
 static constexpr double RADIAN = 180.0 / PI;
 
-// Supported axes mapping
+/// 转换辅助函数支持的欧拉角约定。
 enum class EulerAxes
 {
-    sxyz,
-    rzyx
+    sxyz, ///< 静态 x-y-z（外旋）约定。
+    rzyx  ///< 旋转 z-y-x（内旋）约定。
 };
 
 namespace detail
@@ -25,7 +25,8 @@ namespace detail
 constexpr std::array<int, 4> _NEXT_AXIS{1, 2, 0, 1};
 constexpr double _EPS = 1e-10;
 
-// Only support "sxyz" and "rzyx"
+/// 将简化的轴序约定转换为下方 Shoemake 风格四元数转换所需的索引值。
+/// 仅支持 `sxyz` 和 `rzyx`。
 inline void axesToTuple(EulerAxes axes, int& firstaxis, int& parity, int& repetition, int& frame)
 {
     switch (axes)
@@ -46,9 +47,11 @@ inline void axesToTuple(EulerAxes axes, int& firstaxis, int& parity, int& repeti
         throw std::invalid_argument("Unsupported axes specification");
     }
 }
-} // namespace detail
+} // detail 命名空间
 
-/** Normalize quaternion (x, y, z, w) */
+/// 归一化四元数 `(x, y, z, w)`。
+/// @throws std::runtime_error 四元数模长近似为零时抛出。
+/// @return 按 `[x, y, z, w]` 顺序返回单位四元数。
 inline std::array<double, 4> normalizeQuat(double qx, double qy, double qz, double qw)
 {
     double norm = std::sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
@@ -57,20 +60,21 @@ inline std::array<double, 4> normalizeQuat(double qx, double qy, double qz, doub
     return {qx / norm, qy / norm, qz / norm, qw / norm};
 }
 
-// Converts 4x4 matrix to euler [x, y, z, roll, pitch, yaw] (deg)
+/// 将齐次变换矩阵转换为 `[x, y, z, roll, pitch, yaw]`。
+/// 平移量直接取自矩阵；角度单位为度。
 inline std::array<double, 6> matrixToEuler(const Mat4& T)
 {
     std::array<double, 6> Pos = {0};
-    // Position
+    // 位置
     Pos[0] = T[3];
     Pos[1] = T[7];
     Pos[2] = T[11];
-    // Orientation
+    // 姿态
     if (T[8] < -1 + 1e-4)
     {
-        Pos[4] = 90.0; // pitch
+        Pos[4] = 90.0; // 俯仰角
         Pos[5] = 0;
-        Pos[3] = std::atan2(T[1], T[5]) * RADIAN; // roll
+        Pos[3] = std::atan2(T[1], T[5]) * RADIAN; // 横滚角
     }
     else if (T[8] > 1 - 1e-4)
     {
@@ -88,7 +92,7 @@ inline std::array<double, 6> matrixToEuler(const Mat4& T)
     return Pos;
 }
 
-// Matrix multiplication for 4x4 (flattened as 16 elem array)
+/// 计算两个以 16 元素扁平数组存储的行优先 4x4 变换矩阵的乘积。
 inline static Mat4 matMultiply(const Mat4& A, const Mat4& B)
 {
     Mat4 C{};
@@ -99,7 +103,9 @@ inline static Mat4 matMultiply(const Mat4& A, const Mat4& B)
     return C;
 }
 
-/** Quaternion to Euler (returns [roll, pitch, yaw], radians) */
+/// 将四元数 `(x, y, z, w)` 转换为弧度表示的 `[roll, pitch, yaw]`。
+/// 内部会先归一化四元数；`axes` 指定旋转约定。
+/// @throws std::runtime_error 输入四元数模长为零时抛出。
 inline std::array<double, 3> quatToEuler(double qx, double qy, double qz, double qw, EulerAxes axes = EulerAxes::sxyz)
 {
     int firstaxis, parity, repetition, frame;
@@ -115,7 +121,7 @@ inline std::array<double, 3> quatToEuler(double qx, double qy, double qz, double
     qz = nq[2];
     qw = nq[3];
 
-    // Build rotation matrix from quaternion
+    // 根据四元数构造旋转矩阵
     double M[3][3];
     M[0][0] = 1 - 2 * (qy * qy + qz * qz);
     M[0][1] = 2 * (qx * qy - qz * qw);
@@ -171,10 +177,10 @@ inline std::array<double, 3> quatToEuler(double qx, double qy, double qz, double
     {
         std::swap(ax, az);
     }
-    return {ax, ay, az}; // [roll, pitch, yaw]
+    return {ax, ay, az}; // [横滚, 俯仰, 偏航]
 }
 
-/** Euler (roll, pitch, yaw) to quaternion [x, y, z, w] */
+/// 将弧度表示的 `[roll, pitch, yaw]` 转换为 `[x, y, z, w]` 顺序的四元数。
 inline std::array<double, 4> eulerToQuat(double roll, double pitch, double yaw, EulerAxes axes = EulerAxes::sxyz)
 {
     int firstaxis, parity, repetition, frame;
@@ -221,4 +227,4 @@ inline std::array<double, 4> eulerToQuat(double roll, double pitch, double yaw, 
     return q; // [qx, qy, qz, qw]
 }
 
-} // namespace piper_utils
+} // piper_utils 命名空间
