@@ -45,13 +45,13 @@ ctest --test-dir demos/arx_dual_arm_teleop/build --output-on-failure
 
 ```bash
 # 在 A 机（jgl20:~/4myarms_backup_20261203）执行一条命令即可同时启动 A+B：
-./start_arx_udp_teleop.sh
+./Demo/arx_dual_arm_teleop/start_arx_udp_teleop.sh
 
 # 常用透传选项：
-./start_arx_udp_teleop.sh --speed 30          # 首次低速测试
-./start_arx_udp_teleop.sh --dry-run           # 仅收包核验，不下发 PiPER 运动
-./start_arx_udp_teleop.sh --backend movep     # 切换固件 MoveP 后端对照
-./start_arx_udp_teleop.sh --local-only        # 仅启动 A 机（不通过 SSH 拉起 B 机）
+./Demo/arx_dual_arm_teleop/start_arx_udp_teleop.sh --speed 30          # 首次低速测试
+./Demo/arx_dual_arm_teleop/start_arx_udp_teleop.sh --dry-run           # 仅收包核验，不下发 PiPER 运动
+./Demo/arx_dual_arm_teleop/start_arx_udp_teleop.sh --backend movep     # 切换固件 MoveP 后端对照
+./Demo/arx_dual_arm_teleop/start_arx_udp_teleop.sh --local-only        # 仅启动 A 机（不通过 SSH 拉起 B 机）
 ```
 
 - **启动行为**：主臂自动回归起始位；从臂自动平滑回归至微抬紧凑工作起点 `[0°, 45°, -25°, 0°, 20°, 0°]`（避开 `q=0` 奇异点），等主臂回归静止约 `0.3 s` 后自动锁存零点进入 200 Hz 跟随。

@@ -9,8 +9,13 @@
 set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MASTER1_DIR="${SCRIPT_DIR}/src/remote_control-x86-can-v2/master1"
-MASTER2_DIR="${SCRIPT_DIR}/src/remote_control-x86-can-v2/master2"
+if [[ -d "${SCRIPT_DIR}/src/remote_control-x86-can-v2" ]]; then
+    WORKSPACE_DIR="${SCRIPT_DIR}"
+else
+    WORKSPACE_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+fi
+MASTER1_DIR="${WORKSPACE_DIR}/src/remote_control-x86-can-v2/master1"
+MASTER2_DIR="${WORKSPACE_DIR}/src/remote_control-x86-can-v2/master2"
 
 ARMS="both"
 TARGET_IP="192.168.1.2"
